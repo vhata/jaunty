@@ -185,3 +185,108 @@ test("cancelled and unresolved bookings do not enter the map", async ({
   await click(page, "Exclude all");
   await expect(page.locator(".banner")).toHaveCount(0);
 });
+
+test("footprint follows rebooking, reimport and exclusion", async ({
+  page,
+}, info) => {
+  await upload(page, files);
+  await click(page, "Decide later");
+  await click(page, "Footprint");
+  await expect(page.getByText(/Confirm a flight to see/)).toBeVisible();
+  await click(page, "Review records");
+  await click(page, "Review");
+  await page.getByRole("checkbox", { name: /JT207/ }).check();
+  await click(page, "Confirm 1 flight");
+  await page.reload();
+  await upload(page, [...files].reverse());
+  await click(page, "Footprint");
+  await expect(page.locator(".atlas .route")).toHaveCount(1);
+  await expect(page.locator(".atlas dd")).toHaveText(["2", "2", "1"]);
+  await expect(page.locator(".atlas h2")).toHaveText(/1,56[45] km/);
+  await expect(page.locator(".carbon h2")).toHaveText("125 kg CO₂");
+  await page.locator(".by-flight summary").click();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr")).toContainText("JT207");
+  await expect(page.locator("tbody tr")).toContainText("125 kg");
+  await page.getByText("How we estimate emissions").click();
+  await expect(page.locator(".bands a")).toHaveAttribute(
+    "href",
+    /epa.gov.*pdf#page=5/,
+  );
+  await page.locator(".regions summary").click();
+  await expect(page.locator(".regions")).toContainText("Portugal");
+  await capture(page, info, "footprint");
+  await click(page, "Records");
+  await click(page, "View decision");
+  await page.getByRole("checkbox", { name: /JT207/ }).uncheck();
+  await click(page, "Exclude all");
+  await click(page, "Footprint");
+  await expect(page.locator(".carbon")).toHaveCount(0);
+});
+
+async function addRoute(page, from, to, date, trip) {
+  await click(page, "Add a flight");
+  await page.getByLabel("From", { exact: true }).fill(from);
+  await page.getByLabel("To", { exact: true }).fill(to);
+  await page.getByLabel("Departure date").fill(date);
+  await page.getByLabel("Trip name").fill(trip);
+  await click(page, "Add as flown");
+}
+
+test("filter a connection across years, keep units consistent and labels private", async ({
+  page,
+}, info) => {
+  const name = 'Pacific <islands> & "beaches"';
+  await addRoute(page, "SFO", "HNL", "2024-12-31", name);
+  await addRoute(page, "HNL", "NRT", "2025-01-01", name);
+  await addRoute(page, "LIS", "LHR", "", "");
+  await click(page, "Footprint");
+  await expect(page.locator(".atlas dd")).toHaveText(["5", "4", "4"]);
+  const trip = page.getByRole("combobox", { name: "Trip", exact: true });
+  await trip.selectOption({ label: name });
+  await expect(trip).toBeFocused();
+  await expect(page.locator(".atlas dd")).toHaveText(["3", "2", "3"]);
+  await expect(page.locator(".atlas h2")).toHaveText(/9,99[0-2] km/);
+  await expect(page.locator(".highlights")).toContainText("HNL");
+  await capture(page, info, "connection");
+  const year = page.getByRole("combobox", { name: "Year", exact: true });
+  await year.selectOption("2024");
+  await expect(page.locator(".atlas dd")).toHaveText(["2", "1", "2"]);
+  await expect(page.locator(".atlas h2")).toHaveText(/3,85[45] km/);
+  const originalKg = await page.locator(".carbon h2").innerText();
+  await page
+    .getByRole("combobox", { name: "Distance", exact: true })
+    .selectOption("mi");
+  await expect(page.locator(".atlas h2")).toHaveText(/2,39[56] mi/);
+  await expect(page.locator(".carbon h2")).toHaveText(originalKg);
+  await year.selectOption("Undated");
+  await expect(page.getByText("No flights match")).toBeVisible();
+  await click(page, "Show all flights");
+  await year.selectOption("Undated");
+  await expect(page.locator(".atlas .route")).toHaveCount(1);
+  await expect(page.locator(".carbon h2")).toHaveText("125 kg CO₂");
+  await click(page, "Recap");
+  await expect(page.locator(".poster")).toContainText("3 flights");
+  await expect(page.locator(".poster")).not.toContainText(/Pacific|CO₂/);
+});
+
+test("a saved airport missing from the directory never reads as zero emissions", async ({
+  page,
+}) => {
+  await addRoute(page, "LHR", "LIS", "", "");
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("jaunty.v1"));
+    saved[0].flight.from = "ZZZ";
+    localStorage.setItem("jaunty.v1", JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(page.getByText(/1 of 1 flights omitted/)).toBeVisible();
+  await click(page, "Footprint");
+  await expect(page.locator(".explore")).toContainText(
+    "Incomplete footprint. 1 flight",
+  );
+  await expect(page.locator(".atlas dd")).toHaveText(["2", "1", "1"]);
+  await expect(page.locator(".carbon h2")).toHaveText("Unavailable");
+  await expect(page.locator(".route")).toHaveCount(0);
+  await expect(page.locator(".explore")).not.toContainText("NaN");
+});

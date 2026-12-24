@@ -30,6 +30,9 @@ import {
   recap,
   csv,
 } from "./history.js";
+import { escape, count, dateLabel } from "./format.js";
+import { explore, initialFilters } from "./explore.js";
+import "./explore.css";
 import { routeMap } from "./map.js";
 
 const samples = import.meta.glob(
@@ -52,6 +55,7 @@ let saved;
 let history = [];
 let demo = false;
 let view = "log";
+let selection = initialFilters();
 let timer;
 const icons = () =>
   createIcons({
@@ -73,22 +77,6 @@ const icons = () =>
     },
   });
 const icon = (name) => `<i data-lucide="${name}"></i>`;
-const escape = (value) =>
-  String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-const count = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
-const dateLabel = (date) =>
-  date
-    ? new Date(date).toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      })
-    : "No date";
 const route = (f) => `${f.from} ${icon("arrow-right")} ${f.to}`;
 const sources = (e) =>
   e.sources
@@ -114,6 +102,7 @@ function save(next, message, tab = "log") {
     saved = json;
   }
   history = next;
+  selection = { ...initialFilters(), unit: selection.unit };
   view = tab;
   dialog.close();
   render();
@@ -150,7 +139,7 @@ function welcome() {
   return `<section class="hero">
   <div class="intro">
     <h1>Where have<br>you <em>flown?</em></h1>
-    <p>Piece together the flights you actually took. Turn them into a map and a recap to share.</p>
+    <p>Map the flights you took, explore your reach and see your estimated carbon footprint.</p>
     ${actions()}
   </div>
   <img class="art" src="/lisbon.svg" alt="An airliner over the rooftops of Lisbon and the Tagus at sunset">
@@ -212,6 +201,7 @@ function render() {
   <div class="row title"><h1>Flight log</h1>${demo ? "" : actions()}</div>
   <nav>${[
     ["log", "Overview"],
+    ["footprint", "Footprint"],
     ["records", "Records"],
     ["recap", "Recap"],
   ]
@@ -220,7 +210,7 @@ function render() {
         `<button data-action="${id}" ${id === view ? 'aria-current="page"' : ""}>${name}</button>`,
     )
     .join("")}</nav>
-  ${view === "log" ? log(summary, groups) : view === "records" ? records(groups) : poster(summary)}
+  ${view === "log" ? log(summary, groups) : view === "records" ? records(groups) : view === "footprint" ? explore(summary, selection) : poster(summary)}
   `
     : welcome();
   icons();
@@ -379,10 +369,18 @@ function help() {
     `<p>Jaunty saves your flights, decisions and source filenames in this browser on this device. Anyone using this browser profile can see them. Clearing site data removes them.</p>
   <p>The sample runs separately and disappears when you exit. No accounts or passwords are needed.</p>
   <p>Export CSV saves your confirmed flights and trip names. It leaves out source records and decisions. Print your recap to share just the map, airports and counts.</p>
-  <small>Airport names and coordinates adapted from <a href="https://airportdata.dev/" rel="noreferrer">Airport Data JS by Aashish Vivekanand</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>).</small>
+  <small>Airport names, coordinates and regions adapted from <a href="https://airportdata.dev/" rel="noreferrer">Airport Data JS by Aashish Vivekanand</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>).</small>
   ${history.length && !demo ? '<button data-action="clear" type="button">Clear local history…</button>' : ""}`,
   );
 }
+
+app.addEventListener("change", (event) => {
+  const key = event.target.dataset.filter;
+  if (!key) return;
+  selection[key] = event.target.value;
+  render();
+  app.querySelector(`[data-filter="${key}"]`).focus({ preventScroll: true });
+});
 
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
@@ -424,12 +422,18 @@ document.addEventListener("click", (event) => {
       return download();
     case "print":
       return window.print();
+    case "reset-filters":
+      selection = { ...initialFilters(), unit: selection.unit };
+      render();
+      return app.querySelector("select")?.focus();
+    case "footprint":
     case "recap":
     case "log":
     case "records":
       notice.textContent = "";
       view = action;
       render();
+      app.querySelector("nav [aria-current]")?.focus({ preventScroll: true });
   }
 });
 

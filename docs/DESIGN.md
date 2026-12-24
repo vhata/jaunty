@@ -76,3 +76,20 @@ Jaunty is a working name. Availability, cross-device storage, inbox access,
 itinerary planning and live tracking remain open. The question for a first
 usability session is whether someone can explain why exactly one flight
 appears and undo a mistaken choice without losing the source records.
+
+## Two footprints
+
+The Footprint view uses confirmed flights and their corrected local
+departure dates. Year and trip filters narrow the view without changing
+the flight log. Undated flights have their own filter. Airport Data JS
+4.1.2 supplies the country or territory and continent for each endpoint.
+Connections count, overflights do not, and airport coverage says nothing
+about whether a traveler cleared immigration.
+
+For the [carbon estimate](FOOTPRINT.md), apply the
+[EPA 2025 Table 10](https://www.epa.gov/system/files/documents/2025-01/ghg-emission-factors-hub-2025.pdf#page=5)
+air factors to unrounded great-circle statute miles for each leg with no
+routing adjustment. The factors come from Defra 2022 and reflect 2018
+activity. Show direct combustion CO₂ per passenger and explain the
+omissions alongside it. Keep flight-level estimates and private trip
+labels out of the printed recap.
