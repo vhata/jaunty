@@ -1,6 +1,7 @@
 # Run Jaunty
 
-Use Node.js 24 or newer with npm. From the repository root, run
+Use Node.js 24.11 or newer with npm. The airport data package also supports
+Node.js 22 from 22.18 onward. From the repository root, run
 
 ```sh
 npm ci
