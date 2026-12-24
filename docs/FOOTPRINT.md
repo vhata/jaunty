@@ -8,7 +8,11 @@ A return flight adds another leg to the same airport pair.
 The [airport directory](DEVELOPMENT.md#checks) supplies country or territory
 and continent codes. Connections count even if you stayed airside. An old
 code missing from the directory still counts toward Gate. Only known
-airports contribute to country and continent totals. Jaunty skips distance
+airports contribute to country and continent totals. For example, the
+directory puts Honolulu (HNL) in the United States and Oceania. A flight
+from San Francisco to Honolulu adds two continents and one country.
+
+Jaunty skips distance
 and emissions for legs with a missing airport or two airports at the same
 coordinates.
 

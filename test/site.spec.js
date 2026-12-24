@@ -243,12 +243,17 @@ test("filter a connection across years, keep units consistent and labels private
   await click(page, "Footprint");
   await expect(page.locator(".atlas dd")).toHaveText(["5", "4", "4"]);
   const trip = page.getByRole("combobox", { name: "Trip", exact: true });
+  await trip.focus();
   await trip.selectOption({ label: name });
   await expect(trip).toBeFocused();
   await expect(page.locator(".atlas dd")).toHaveText(["3", "2", "3"]);
   await expect(page.locator(".atlas h2")).toHaveText(/9,99[0-2] km/);
   await expect(page.locator(".highlights")).toContainText("HNL");
   await capture(page, info, "connection");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".filters")).toBeHidden();
+  await expect(page.locator(".atlas")).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
   const year = page.getByRole("combobox", { name: "Year", exact: true });
   await year.selectOption("2024");
   await expect(page.locator(".atlas dd")).toHaveText(["2", "1", "2"]);
@@ -289,6 +294,8 @@ test("a saved airport missing from the directory never reads as zero emissions",
   await expect(page.locator(".carbon h2")).toHaveText("Unavailable");
   await expect(page.locator(".route")).toHaveCount(0);
   await expect(page.locator(".explore")).not.toContainText("NaN");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByText(/Incomplete footprint/)).toBeVisible();
 });
 
 test("explore two years of fictional travel without touching personal history", async ({
@@ -318,4 +325,23 @@ test("explore two years of fictional travel without touching personal history", 
   expect(
     await page.evaluate(() => localStorage.getItem("jaunty.v1")),
   ).toBeNull();
+});
+
+test("navigate the footprint at 320px using only the keyboard", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const sample = page.getByRole("button", { name: "Explore a sample log" });
+  await sample.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Footprint" })).toBeFocused();
+  const year = page.getByRole("combobox", { name: "Year" });
+  await year.focus();
+  await page.keyboard.type("2024");
+  await expect(year).toHaveValue("2024");
+  await expect(year).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("combobox", { name: "Trip" })).toBeFocused();
+  await expect(page.locator(".atlas .route")).toHaveCount(5);
+  await capture(page, info, "narrow");
 });

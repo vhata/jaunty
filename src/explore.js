@@ -96,7 +96,7 @@ function carbon(stats, unit) {
     })
     .filter((b) => b.flights);
   return `<section class="carbon">
- <div class="carbon-copy"><span class="eyebrow">Carbon footprint</span><h2>${measured ? number(kg) + " kg CO₂" : "Unavailable"}</h2>
+ <div class="carbon-copy"><span class="eyebrow">Carbon footprint</span><h2>${measured ? number(kg) + ' kg CO<span class="subscript">₂</span>' : "Unavailable"}</h2>
  <p>${missing ? "Partial estimate · " + missing + " of " + legs.length + " flights omitted. " : ""}Estimated direct CO₂ for one passenger${measured ? " over " + distance(km, unit) : ""}. Excludes fuel production, other gases and high-altitude effects such as contrails.</p>
  <small>EPA 2025 · Defra 2022 factors based on 2018 activity</small></div>
  <div class="bands"><h3>Estimated CO₂ by flight length</h3>
@@ -138,9 +138,12 @@ function breakdown({ legs }, unit) {
 }
 
 export function explore(summary, selection) {
-  const { year, trip, unit } = selection;
   if (!summary.flown.length)
     return `<section><h2>Your footprint</h2><p>Confirm a flight to see your map, coverage and estimated CO₂.</p><button data-action="records">Review records</button></section>`;
+  return `<div class="explore">${filters(summary, selection)}<div class="results">${results(summary, selection)}</div></div>`;
+}
+
+export function results(summary, { year, trip, unit }) {
   const stats = footprint(
     summary.flown.filter(
       (e) =>
@@ -149,19 +152,18 @@ export function explore(summary, selection) {
     ),
   );
   const { flown, codes, countries, continents, missing, km } = stats;
-  const controls = filters(summary, selection);
+
   if (!flown.length)
-    return `${controls}<section><h2>No flights match</h2><p>Try a different trip or year.</p><button data-action="reset-filters">Show all flights</button></section>`;
-  return `<div class="explore">${controls}
- ${missing ? `<p class="sample">Incomplete footprint. ${count(missing, "flight")} omitted from distance, emissions and route lines because airport coordinates are missing or identical. Coverage uses known locations.</p>` : ""}
+    return `<section><h2>No flights match</h2><p>Try a different trip or year.</p><button data-action="reset-filters">Show all flights</button></section>`;
+  return `
+ ${missing ? `<p class="incomplete">Incomplete footprint. ${count(missing, "flight")} omitted from distance, emissions and route lines because airport coordinates are missing or identical. Coverage uses known locations.</p>` : ""}
  <div class="atlas">
- <div class="atlas-copy"><span class="eyebrow">${count(flown.length, "flight")} · ${year || "All years"}</span>
+ <div class="atlas-copy"><span class="eyebrow">${count(flown.length, "flight")} · ${year || "All years"}${trip ? " · Selected trip" : ""}</span>
  <h2>${flown.length > missing ? distance(km, unit) : "Distance unavailable"}</h2>
  <dl>${metric("Airports", codes.size)}${metric("Countries & territories", countries.size)}${metric("Continents", continents.size)}</dl><small>Connections count toward coverage.</small></div>
  ${routeMap(stats)}</div>
  ${carbon(stats, unit)}
  ${breakdown(stats, unit)}
  ${places(stats)}
- ${highlights(stats, unit)}
- </div>`;
+ ${highlights(stats, unit)}`;
 }

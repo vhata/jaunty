@@ -32,7 +32,7 @@ import {
   csv,
 } from "./history.js";
 import { escape, count, dateLabel } from "./format.js";
-import { explore, initialFilters } from "./explore.js";
+import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
 import { sampleHistory } from "./sample.js";
 import { routeMap } from "./map.js";
@@ -386,8 +386,7 @@ app.addEventListener("change", (event) => {
   const key = event.target.dataset.filter;
   if (!key) return;
   selection[key] = event.target.value;
-  render();
-  app.querySelector(`[data-filter="${key}"]`).focus({ preventScroll: true });
+  app.querySelector(".results").innerHTML = results(recap(history), selection);
 });
 
 document.addEventListener("click", (event) => {
