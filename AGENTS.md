@@ -6,6 +6,9 @@ in examples, tests and screenshots. Never request travel service passwords.
 
 - Make reversible implementation choices and explain significant ones in
   the design note. Keep open product questions separate from decisions.
+- Check [TODO.md](TODO.md) for related work. Record independent follow-ups
+  there as you find them, then continue the current task. Keep fixes and
+  verification needed for the current task with that task.
 - Preserve imported evidence across edits. Derive every total from the same
   confirmed flights. Cover changes with tests and reproduce bugs before fixing.
 - Use a separate worktree for each concurrent writer. Commit each coherent
