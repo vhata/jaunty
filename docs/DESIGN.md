@@ -1,0 +1,78 @@
+# Which flight did you take?
+
+A booking tells us what someone planned. Only the traveler can tell us
+whether they boarded. Keep each imported record as evidence and count a
+flight once the traveler confirms it. A flight they enter as flown already
+has that confirmation.
+
+## The missed flight test
+
+Imagine a weekend in Lisbon. These fictional records all describe travel
+from London Heathrow (LHR) to Lisbon (LIS) on 12 June 2025.
+
+| Source          | Flight | Scheduled departure | What the traveler remembers     |
+| --------------- | ------ | ------------------- | ------------------------------- |
+| original.csv    | JT101  | 08:10               | Missed the flight               |
+| replacement.csv | JT207  | 13:45               | Boarded this one                |
+| copy.csv        | JT207  | 13:45               | Another copy of the replacement |
+
+Show the two possible departures together.
+Explain the match in plain language. “Same route and date. Two records
+agree on the afternoon flight.” Show both filenames under that option.
+Leave the choice empty. Two confirmations are no stronger proof of boarding
+than one.
+
+1. Import all three. The trip, map and recap start at zero.
+2. Confirm just the afternoon flight and put it in “Lisbon weekend”.
+   Keep the missed booking and both sources available for inspection.
+3. Check the trip for one leg, the map for one route and the recap for
+   one flight and **Gate 2**. Gate counts distinct airports, including
+   connections. A return to Heathrow adds a flight and leaves Gate at 2.
+4. Import the files again in reverse order. Nothing needs deciding again.
+   The trip name, counts, sources and decision should all be unchanged.
+5. Change the decision. All views should agree immediately. Reimporting
+   the files should respect the correction.
+
+## How the prototype remembers
+
+The review screen groups original records by direction and date for
+comparison. A complete match on both airports, date, flight number,
+local time and cancellation status gives one choice with multiple sources.
+When details are missing, include the filename, original trip label and
+occurrence within that file in the match. Renaming an incomplete file
+can therefore produce a new choice. Filename and record number identify
+a source in the interface. Matching cannot distinguish two identical rows
+at the same position in different files with the same name.
+
+Store the decision and corrected details separately from the original.
+Changing the date or trip leaves the import match intact. A manual entry
+counts immediately and stays separate from imported evidence. Review a
+matching booking before adding it to avoid counting a manual entry twice.
+The trip list, map, recap and export all use the same confirmed entries.
+
+Use browser storage for this prototype so reloads preserve decisions
+without requiring an account or sending travel records to a server.
+The sample lives in memory. Neither mode tests cross-device recovery.
+
+## Where guessing goes wrong
+
+- A repeated route on one day can be real. Allow both flights, neither
+  or a decision later. Keep unknowns out of the recap.
+- An overnight replacement or a different airport may escape the match.
+  Make it possible to exclude a booking even when it stands alone.
+- A canceled booking is evidence too. Leave it out of totals. A new or
+  conflicting record must never silently undo a traveler's choice.
+- Keep trip names, source files and rejected bookings out of a public
+  recap by default. Let the traveler see what they will share first.
+
+## Product boundaries
+
+Starting with one route should be free on a phone or computer. Travelers
+can keep Flighty, TripIt or TripWaffle. File import and manual entry must
+work without an account elsewhere. Never request a travel service password.
+Verify official access, eligibility and scopes before offering any connection.
+
+Jaunty is a working name. Availability, cross-device storage, inbox access,
+itinerary planning and live tracking remain open. The question for a first
+usability session is whether someone can explain why exactly one flight
+appears and undo a mistaken choice without losing the source records.
