@@ -290,3 +290,32 @@ test("a saved airport missing from the directory never reads as zero emissions",
   await expect(page.locator(".route")).toHaveCount(0);
   await expect(page.locator(".explore")).not.toContainText("NaN");
 });
+
+test("explore two years of fictional travel without touching personal history", async ({
+  page,
+}, info) => {
+  await click(page, "Explore a sample log");
+  await expect(page.getByText("Sample log · Unsaved")).toBeVisible();
+  await expect(page.locator(".atlas .route")).toHaveCount(15);
+  await expect(page.locator(".atlas dd")).toHaveText(["9", "8", "5"]);
+  await expect(page.locator(".highlights")).toContainText("4 flights");
+  await expect(page.locator(".band")).toHaveCount(3);
+  await capture(page, info, "sample-log");
+  await page.getByRole("combobox", { name: "Year" }).selectOption("2024");
+  await expect(page.locator(".atlas .route")).toHaveCount(5);
+  await expect(page.locator(".atlas dd")).toHaveText(["4", "3", "2"]);
+  await page
+    .getByRole("combobox", { name: "Trip" })
+    .selectOption({ label: "Lisbon in autumn" });
+  await expect(page.locator(".atlas .route")).toHaveCount(2);
+  await expect(page.locator(".carbon h2")).toHaveText("251 kg CO₂");
+  await click(page, "Overview");
+  await page.locator(".leg").first().click();
+  await page.getByLabel("Trip name").fill("Sample only");
+  await click(page, "Save changes");
+  await click(page, "Exit sample");
+  await expect(page.getByText("Explore a sample log")).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("jaunty.v1")),
+  ).toBeNull();
+});

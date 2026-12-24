@@ -8,8 +8,12 @@ npm ci
 npm run dev
 ```
 
-Open the local address Vite prints. Choose **Try the sample** for fictional
-data. Check the afternoon departure, enter “Lisbon weekend” and confirm.
+Open the local address Vite prints. Choose **Explore a sample log** to see
+15 fictional flights. Filter by year or trip, open a continent and inspect
+the [CO₂ estimates](FOOTPRINT.md) in **Flight breakdown**. Exit the sample
+to get back to the start.
+
+Choose **Try the sample** for the Lisbon rebooking exercise. Check the afternoon departure, enter “Lisbon weekend” and confirm.
 **Reimport sample** should leave one flight. **Recap** should show Gate 2.
 **Exit sample** discards the example. See [the design note](DESIGN.md)
 for the full scenario.

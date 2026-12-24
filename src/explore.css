@@ -272,3 +272,59 @@
   margin-top: 6px;
   color: #c2e5e8;
 }
+
+.diary {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin: 26px 0;
+  background: #e1eee3;
+  border: 1px solid #bdd4c4;
+  border-radius: 18px;
+  padding: 26px 36px;
+  color: #104b40;
+}
+.diary .lucide-earth {
+  width: 76px;
+  height: 76px;
+  stroke-width: 1.1;
+  color: #247663;
+  transform: rotate(-16deg);
+}
+.diary p {
+  margin-top: 6px;
+  max-width: 560px;
+  font-size: 16px;
+}
+.diary button {
+  margin-left: auto;
+  flex: none;
+  background: #19584e;
+  color: white;
+  border-color: transparent;
+}
+.diary button:hover {
+  background: #104b40;
+}
+@media (max-width: 740px) {
+  .diary {
+    display: grid;
+    grid-template-columns: 1fr 36px;
+    gap: 12px;
+    padding: 18px;
+    margin: 18px 0;
+  }
+  .diary .lucide-earth {
+    width: 36px;
+    height: 36px;
+    grid-area: 1/2;
+  }
+  .diary > div {
+    display: contents;
+  }
+  .diary p,
+  .diary button {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+}

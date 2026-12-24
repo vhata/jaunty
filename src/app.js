@@ -18,6 +18,7 @@ import {
   FileText,
   RotateCcw,
   ChevronRight,
+  Earth,
 } from "lucide";
 import {
   airports,
@@ -33,6 +34,7 @@ import {
 import { escape, count, dateLabel } from "./format.js";
 import { explore, initialFilters } from "./explore.js";
 import "./explore.css";
+import { sampleHistory } from "./sample.js";
 import { routeMap } from "./map.js";
 
 const samples = import.meta.glob(
@@ -53,7 +55,7 @@ const notice = document.querySelector("#notice");
 const storageKey = "jaunty.v1";
 let saved;
 let history = [];
-let demo = false;
+let demo = null;
 let view = "log";
 let selection = initialFilters();
 let timer;
@@ -74,6 +76,7 @@ const icons = () =>
       FileText,
       RotateCcw,
       ChevronRight,
+      Earth,
     },
   });
 const icon = (name) => `<i data-lucide="${name}"></i>`;
@@ -144,6 +147,11 @@ function welcome() {
   </div>
   <img class="art" src="/lisbon.svg" alt="An airliner over the rooftops of Lisbon and the Tagus at sunset">
   </section>
+  <section class="diary">
+    ${icon("earth")}
+    <div><h2>Two years in the air</h2><p>Explore 15 fictional flights across five continents, from the busiest airport to the carbon cost of each leg.</p></div>
+    <button data-action="diary">Explore a sample log ${icon("arrow-right")}</button>
+  </section>
   <section class="ticket">
     <div class="stub"><span class="eyebrow">Sample trip</span><strong>LHR ${icon("plane")} LIS</strong><small>12 JUN 2025</small></div>
     <div class="ticketCopy"><h2>A weekend in Lisbon</h2><p>A missed flight, a rebooking and a duplicate. Try sorting them out with sample records.</p></div>
@@ -197,7 +205,7 @@ function render() {
   const summary = recap(history);
   app.innerHTML = history.length
     ? `
-  ${demo ? `<div class="sample row"><b>Sample trip · Unsaved</b><div class="buttons"><button data-action="replay">${icon("rotate-ccw")} Reimport sample</button><button data-action="exit">Exit sample</button></div></div>` : ""}
+  ${demo ? `<div class="sample row"><b>${demo === "diary" ? "Sample log" : "Sample trip"} · Unsaved</b><div class="buttons">${demo === "lisbon" ? `<button data-action="replay">${icon("rotate-ccw")} Reimport sample</button>` : ""}<button data-action="exit">Exit sample</button></div></div>` : ""}
   <div class="row title"><h1>Flight log</h1>${demo ? "" : actions()}</div>
   <nav>${[
     ["log", "Overview"],
@@ -408,9 +416,17 @@ document.addEventListener("click", (event) => {
       );
     case "import":
       return importFiles();
+    case "diary":
+      demo = "diary";
+      history = sampleHistory();
+      view = "footprint";
+      render();
+      app.querySelector("nav [aria-current]").focus();
+      window.scrollTo(0, 0);
+      return;
     case "demo":
     case "replay":
-      demo = true;
+      demo = "lisbon";
       return addRecords(
         Object.entries(samples).flatMap(([path, text]) =>
           parseFile(path.split("/").pop(), text),
