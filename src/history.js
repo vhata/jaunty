@@ -1,7 +1,10 @@
 import Papa from "papaparse";
 const { default: data } = await import("./airports.generated.js");
 export const airports = new Map(
-  data.map(([code, name, lon, lat]) => [code, { name, point: [lon, lat] }]),
+  data.map(([code, name, lon, lat, country, continent]) => [
+    code,
+    { name, point: [lon, lat], country, continent },
+  ]),
 );
 
 export function flight(input) {
