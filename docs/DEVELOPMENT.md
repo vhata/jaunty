@@ -37,8 +37,18 @@ airport keeps the entire batch out of the log. Check the reported file
 and record number, correct it and try again. No provider-specific file
 format or account connection is assumed.
 
-Run `npm test` for the Node suite and `npm run build` to generate the static
-site in `dist/`. Both commands generate the local airport directory.
+## Checks
+
+- `npm run check` checks formatting, runs the Node tests and builds the
+  static site in `dist/`. The scripts generate a compact local airport
+  directory automatically before development, testing and building.
+- `npm run e2e` requires Google Chrome. Playwright builds and serves the
+  site on 127.0.0.1 port 4178 and runs headless desktop and phone layouts.
+  Screenshots in `.evidence/` are replaced on each run. For a local
+  Playwright Chromium installation use `PLAYWRIGHT_CHANNEL=chromium npm run e2e`.
+- Inspect the screenshots and walk through the decision with a traveler
+  before drawing conclusions about clarity. Phone emulation and print CSS
+  checks do not exercise a physical Android device or a print dialog.
 
 Jaunty's code is [MIT licensed](../LICENSE). The airport directory uses
 names, codes and coordinates from [Airport Data JS](https://airportdata.dev/)

@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "test": "bash scripts/test.sh",
+    "check": "bash scripts/check.sh",
+    "e2e": "playwright test",
     "predev": "node scripts/airports.js",
     "prebuild": "node scripts/airports.js",
     "pretest": "node scripts/airports.js"
@@ -21,7 +23,9 @@
     "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "airport-data-js": "^4.1.2",
+    "prettier": "^3.10.3",
     "vite": "^8.4.6"
   }
 }
