@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 460" fill="#133d4c">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#83c7d4"/><stop offset=".95" stop-color="#ffe3ae"/></linearGradient>
+  <linearGradient id="sea" x2=".2" y2="1"><stop stop-color="#43a9b7"/><stop offset="1" stop-color="#167789"/></linearGradient>
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".54" numOctaves="3" stitchTiles="stitch"/></filter>
+  <path id="cloud" fill="#fff4d6" d="M0 0q0-9 23-10 3-19 27-16 11-23 37-19 21 2 26 22 28-4 35 12 31 0 36 11Z"/>
+  <g id="tower" stroke="#ae4730" fill="none">
+    <path stroke-width="5" d="M0 0-4 149M13 0l4 149M0 6h13M0 53h13M0 99h15"/>
+    <path stroke-width="2" d="m0 9 14 20L0 50l13 23L0 98m13-89L0 29l13 21L0 73l14 25"/>
+  </g>
+  <g id="house">
+    <path fill="currentColor" d="M0 0h66v70H0z"/>
+    <path fill="#ea673a" d="m-5 0 19-17h38L71 0Z"/>
+    <path fill="#b1422e" d="M-5 0h76v5H-5z"/>
+    <path fill="#165467" d="M9 13h9v17H9zm19 0h9v17h-9zm19 0h9v17h-9zM9 42h9v20H9zm19 0h9v20h-9zm19 0h9v20h-9z"/>
+  </g>
+</defs>
+<path fill="url(#sky)" d="M0 0h740v460H0z"/>
+<circle cx="503" cy="165" r="104" fill="#ffb53f"/>
+<use href="#cloud" transform="translate(595 94) scale(.65)"/>
+<use href="#cloud" transform="translate(108 155) scale(.8)"/>
+<use href="#cloud" transform="translate(355 199) scale(.73)"/>
+<path fill="#92b9ad" d="M0 275q150-75 238-37t170 14q110-57 183-40t149-34v170H0Z"/>
+<path fill="#5d9997" d="M0 252q93 16 175 0t212 18q82 18 201-30t152-29v110H0Z"/>
+<path fill="url(#sea)" d="M0 293h740v167H0z"/>
+<path fill="#fff0b1" d="m464 295 92 1-23 4h-62zm-23 10h106l-51 5h-34zm30 9h84l-40 5h-49zm-66 11h103l-39 5h-69zm-64 21h108l-56 4zm-71 31h130l-66 4z"/>
+<!-- A suspension bridge across the Tagus -->
+<g transform="translate(0 -12)">
+<path stroke="#b8452e" fill="none" stroke-width="2.5" d="M12 284Q176 242 260 177Q400 361 557 127Q615 217 751 231"/>
+<path stroke="#b8452e" fill="none" stroke-width="1.5" d="M285 205v66m24-45v43m24-28v26m24-15v13m24-7v5m24-6v4m24-9v7m24-19v17m24-35v33m24-57v55m24-82v80m72-75v70m26-46v44m26-32v30m26-20v18m26-13v11"/>
+<use href="#tower" transform="translate(255 173) scale(.78 .99)"/>
+<use href="#tower" transform="translate(549 120) scale(1.24 1.45)"/>
+<path d="M0 293 740 228v13L0 298z" fill="#963c2a"/>
+<path d="M0 292 740 226v5L0 294z" fill="#ed6036"/>
+</g>
+<!-- Hilltop neighborhoods -->
+<path d="M740 243q-57-14-107 37T469 346q-80 50-159 55l-64 59h494z" fill="#245c62"/>
+<g color="#fff1c7">
+<use href="#house" transform="translate(679 242) scale(.8)"/>
+<use href="#house" transform="translate(628 271) scale(.75)" color="#ffbc49"/>
+<use href="#house" transform="translate(577 296) scale(.7)"/>
+<use href="#house" transform="translate(492 349) scale(.8)" color="#ffc65e"/>
+<use href="#house" transform="translate(550 346) scale(1.3)"/>
+<use href="#house" transform="translate(661 321) scale(1.45)" color="#f7bc4b"/>
+<use href="#house" transform="translate(405 389) scale(1.3)"/>
+<use href="#house" transform="translate(488 412) scale(1.4)" color="#f7ae48"/>
+</g>
+<path d="M0 449q85-55 178-37t132 7q61 0 127 41H0zm587 11q32-58 75-44 24-26 78-22v66z"/>
+<path fill="#fff6dd" d="m235 350 22-35v35zm26-42 15 42h-15zm-29 45h52l-9 6h-36z"/>
+<!-- Contrail and airliner -->
+<path d="M-20 265C178 260 110 32 353 97" stroke="#fff9e7" stroke-width="3" stroke-dasharray="8 9" fill="none"/>
+<g transform="translate(397 93) rotate(-14)">
+<path d="M-29-4-52-25l11-1 33 19h22l-25-44 14 1 48 42h38q20 1 24 8-5 8-24 8H50L3 48h-14L14 8H-8l-33 17h-11l23-22-11-4z"/>
+<path d="M-23 0h133q-6 7-24 7H-9z" fill="#276072"/>
+</g>
+<path width="740" height="460" d="M0 0h740v460H0Z" filter="url(#grain)" opacity=".16" style="mix-blend-mode:multiply"/>
+</svg>

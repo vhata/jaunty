@@ -1,0 +1,651 @@
+:root {
+  font-family: "DM Sans Variable", sans-serif;
+  color: #153946;
+  background: #faf8ef;
+  --ink: #153946;
+  --rust: #c64020;
+  --line: #d6d7c9;
+  --paper: #fffef8;
+  --muted: #4d656b;
+  --display: "Fraunces Variable", Georgia, serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0 auto;
+  max-width: 1200px;
+  padding: 0 40px 50px;
+}
+header,
+.row,
+.buttons,
+.leg,
+.record,
+.brand,
+button,
+strong,
+.ticket,
+.sample span,
+.banner span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header,
+.row,
+.leg,
+.record {
+  justify-content: space-between;
+}
+header {
+  height: 104px;
+}
+.brand {
+  font: italic 750 35px var(--display);
+  letter-spacing: -2px;
+  text-decoration: none;
+  color: inherit;
+  gap: 6px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 560;
+  letter-spacing: -0.045em;
+}
+h1 {
+  font-size: clamp(48px, 6.3vw, 84px);
+  line-height: 1.02;
+}
+em {
+  color: var(--rust);
+  font-weight: 500;
+}
+h2 {
+  font-size: clamp(24px, 2.6vw, 32px);
+  line-height: 1.15;
+}
+p {
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+p b {
+  color: var(--ink);
+}
+.lucide {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  stroke-width: 1.9;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  justify-content: center;
+  cursor: pointer;
+  background: var(--paper);
+  border: 1px solid #a6b3ae;
+  padding: 0 19px;
+  min-height: 48px;
+  gap: 9px;
+  font-weight: 680;
+  font-size: 15px;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+button:hover {
+  background: #f3efe1;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+button.primary {
+  color: white;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+button.primary:hover {
+  background: #245669;
+}
+button.quiet,
+nav button {
+  border: 0;
+  background: transparent;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+button.quiet:hover,
+nav button:hover {
+  color: var(--rust);
+}
+:focus-visible {
+  outline: 3px solid #087e9c;
+  outline-offset: 3px;
+}
+.buttons {
+  flex-wrap: wrap;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #f6edd6;
+  border-radius: 26px;
+  min-height: 460px;
+  display: flex;
+  align-items: center;
+  box-shadow: inset 0 0 0 1px #17364412;
+}
+.art {
+  position: absolute;
+  right: 0;
+  height: 100%;
+  width: 65%;
+  object-fit: cover;
+  object-position: 70% center;
+  z-index: -1;
+  mask-image: linear-gradient(to right, transparent, #000 25%);
+}
+.intro {
+  margin: 54px 0 54px 5%;
+  max-width: 46%;
+}
+.intro p {
+  font-size: 19px;
+  max-width: 370px;
+  margin: 24px 0 30px;
+  color: #294954;
+}
+.intro button {
+  min-height: 52px;
+}
+.ticket {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  margin: 30px 0;
+  gap: 32px;
+  padding-right: 36px;
+}
+.stub {
+  position: relative;
+  background: #f1f3e9;
+  padding: 28px 36px;
+  border-radius: 18px 0 0 18px;
+  border-right: 2px dashed #bdc9be;
+}
+.stub:before,
+.stub:after {
+  content: "";
+  position: absolute;
+  right: -11px;
+  width: 19px;
+  height: 10px;
+  background: #faf8ef;
+  border: 1px solid var(--line);
+}
+.stub:before {
+  top: -1px;
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
+}
+.stub:after {
+  bottom: -1px;
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+}
+.eyebrow,
+.stub small {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--rust);
+}
+.stub strong {
+  font-size: 25px;
+  letter-spacing: 0.01em;
+  margin: 6px 0;
+}
+.stub svg {
+  transform: rotate(45deg);
+  color: var(--rust);
+  fill: var(--rust);
+}
+small {
+  display: block;
+  font-size: 14px;
+  font-weight: 480;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.stub small {
+  color: var(--muted);
+}
+.ticketCopy p {
+  margin-top: 8px;
+  max-width: 465px;
+  font-size: 16px;
+}
+.ticket button {
+  margin-left: auto;
+  flex: none;
+}
+.title {
+  margin: 22px 0;
+}
+.title h1 {
+  font-size: 54px;
+}
+.sample,
+.banner {
+  border: 1px solid #e7cd9b;
+  background: #fcf0d1;
+  border-radius: 12px;
+  padding: 14px 20px;
+}
+.sample button {
+  background: none;
+  font-size: 14px;
+  min-height: 40px;
+}
+nav {
+  display: flex;
+  gap: 30px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 30px;
+}
+nav button {
+  font-size: 17px;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+nav button[aria-current] {
+  color: var(--rust);
+  border-color: var(--rust);
+}
+.banner {
+  width: 100%;
+  margin-bottom: 28px;
+}
+.banner span {
+  margin-right: auto;
+}
+.dashboard {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 36px;
+  margin: 0 0 28px;
+}
+.dashboard > * {
+  min-width: 0;
+}
+.dashboard p,
+section > p {
+  margin: 12px 0;
+}
+article {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 18px 22px 8px;
+  margin-top: 18px;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+article h3,
+.record {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+article h3 small {
+  flex: none;
+}
+.leg,
+.record {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  text-align: left;
+  border-radius: 0;
+  margin-top: 12px;
+}
+.leg small,
+.option small {
+  margin-top: 5px;
+}
+.leg strong {
+  font-size: 19px;
+}
+.record b {
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.map {
+  display: block;
+  background: #b4dfe1;
+  border-radius: 15px;
+  margin-top: 18px;
+  width: 100%;
+}
+.poster {
+  margin: auto;
+  max-width: 780px;
+  text-align: center;
+  padding: 34px;
+  background: #f8ebcd;
+  border-radius: 20px;
+  print-color-adjust: exact;
+}
+.poster h1 {
+  margin-top: 14px;
+}
+.poster strong {
+  display: block;
+  margin-top: 20px;
+  letter-spacing: 0.1em;
+}
+.caption {
+  text-align: center;
+  margin: 20px auto;
+}
+.print {
+  margin: auto;
+}
+dialog {
+  width: min(500px, 94%);
+  border: 0;
+  border-radius: 20px;
+  background: var(--paper);
+  color: inherit;
+  padding: 28px;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #0f303c73;
+  backdrop-filter: blur(4px);
+}
+button.square {
+  padding: 0;
+  min-height: 40px;
+  min-width: 40px;
+}
+form {
+  display: grid;
+  gap: 17px;
+  margin-top: 12px;
+}
+form p {
+  font-size: 16px;
+}
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  min-width: 0;
+}
+input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #a6b3ae;
+  border-radius: 8px;
+  background: white;
+  padding: 10px;
+  font-size: 16px;
+  height: 46px;
+  font-weight: 500;
+}
+input[list="airports"] {
+  text-transform: uppercase;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.option {
+  display: flex;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #bcc5ba;
+  border-radius: 12px;
+  cursor: pointer;
+  align-items: flex-start;
+  font-size: 17px;
+}
+.option:has(:checked) {
+  background: #eaf4ed;
+  border-color: #22665a;
+}
+.option input {
+  width: 21px;
+  height: 21px;
+  accent-color: #166356;
+  margin: 0;
+  flex: none;
+}
+.copies {
+  display: block;
+  font-size: 13px;
+  color: #22665a;
+  margin-top: 4px;
+}
+.error {
+  color: #ab2a13;
+}
+#notice:not(:empty) {
+  margin: 0 0 15px;
+  padding: 12px 18px;
+  color: var(--ink);
+  background: #e2efdf;
+  border-radius: 12px;
+}
+.error:empty {
+  display: none;
+}
+@media (max-width: 950px) {
+  body {
+    padding: 0 24px 40px;
+  }
+  .ticket {
+    gap: 20px;
+    padding-right: 20px;
+  }
+  .stub {
+    padding: 24px;
+  }
+  .intro {
+    margin-left: 4%;
+    max-width: 50%;
+  }
+  .art {
+    width: 60%;
+    object-position: 55% center;
+  }
+  .intro p {
+    max-width: 310px;
+    font-size: 17px;
+  }
+  .buttons {
+    gap: 8px;
+  }
+  button {
+    padding: 0 13px;
+  }
+  .dashboard {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 740px) {
+  body {
+    padding: 0 16px 34px;
+  }
+  header {
+    height: 78px;
+  }
+  .brand {
+    font-size: 29px;
+    gap: 4px;
+  }
+  .brand img {
+    width: 32px;
+  }
+  header button.quiet {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .hero {
+    flex-direction: column;
+    border-radius: 18px;
+  }
+  .intro {
+    max-width: none;
+    width: 100%;
+    margin: 0;
+    padding: 28px 22px 0;
+  }
+  h1 {
+    font-size: clamp(42px, 11.8vw, 68px);
+  }
+  .intro p {
+    margin: 14px 0 18px;
+    max-width: 400px;
+    font-size: 16px;
+  }
+  .art {
+    position: relative;
+    z-index: -1;
+    mask-image: linear-gradient(transparent, #000 23%);
+    width: 100%;
+    height: auto;
+    margin-top: -12px;
+  }
+  .intro button,
+  .title button {
+    flex: 1;
+    white-space: nowrap;
+    font-size: 14px;
+    padding: 0 8px;
+    min-height: 46px;
+    gap: 6px;
+  }
+  .ticket {
+    display: grid;
+    gap: 15px;
+    padding: 0 18px 18px;
+    margin-top: 18px;
+  }
+  .stub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 -18px;
+    padding: 12px 18px;
+    gap: 10px;
+    border: 0;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 2px dashed #bdc9be;
+  }
+  .stub:before,
+  .stub:after,
+  .stub small {
+    display: none;
+  }
+  .stub strong {
+    font-size: 18px;
+  }
+  .ticket button {
+    width: 100%;
+  }
+  .sample,
+  .title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .sample {
+    padding: 14px;
+  }
+  .sample button {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  .title h1 {
+    font-size: 40px;
+  }
+  .title .buttons {
+    width: 100%;
+  }
+  .banner {
+    padding: 12px;
+    font-size: 14px;
+  }
+  .banner span {
+    gap: 4px;
+  }
+  .poster,
+  article {
+    padding: 16px;
+  }
+  nav {
+    gap: 17px;
+  }
+  dialog {
+    padding: 20px;
+  }
+  .record,
+  article .row {
+    font-size: 14px;
+  }
+  strong {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+@media (max-width: 370px) {
+  .buttons button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 0 7px;
+  }
+  .intro {
+    padding: 22px 14px 0;
+  }
+  .pair {
+    gap: 7px;
+  }
+}
+@media print {
+  header,
+  nav,
+  .title,
+  .sample,
+  .print,
+  .caption,
+  #notice,
+  dialog {
+    display: none !important;
+  }
+  body {
+    max-width: none;
+    padding: 0;
+  }
+  .poster {
+    break-inside: avoid;
+  }
+}

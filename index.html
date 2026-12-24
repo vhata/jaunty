@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fbf8ef" />
+    <title>Jaunty · Your flight log</title>
+    <link rel="icon" href="/mark.svg" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"
+        ><img src="/mark.svg" width="40" height="40" alt="" />Jaunty</a
+      >
+      <button class="quiet" data-action="help">
+        <i data-lucide="lock-keyhole"></i> On this device
+        <i data-lucide="circle-help"></i>
+      </button>
+    </header>
+    <div id="notice" role="status"></div>
+    <main id="app"></main>
+    <dialog aria-labelledby="heading"></dialog>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
