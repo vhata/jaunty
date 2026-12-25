@@ -48,8 +48,8 @@ shows a [TripIt-style flight summary](https://airtrail.johan.ohly.dk/docs/featur
 and a hotel. Use a flight number followed by two airport codes, such as
 `JT207 LHR to LIS`. UTC departures use the origin airport’s time zone
 from Airport Data JS and the browser’s date rules. Other times are read
-as local wall times as written. Check the dates when exporting a calendar
-in a different time zone.
+as local wall times as written. A flight with a different explicit time
+zone from its origin is skipped. Use a UTC or airport-local departure.
 
 Timed entries beginning with Hotel, Stay, Train, Rail, Car rental, Rental
 car, Car hire, Tour, Activity or Restaurant can become plans. Calendar

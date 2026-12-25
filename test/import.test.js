@@ -59,3 +59,11 @@ test("invalid CSV rejects the batch with the source filename", () => {
   ])
     assert.throws(() => parseImport("broken.csv", csv), /broken.csv/);
 });
+
+test("native CSV still ignores extra airline and flight columns", () => {
+  const text = "from,to,number,airline,flight\nLHR,LIS,JT207,JT,207";
+  assert.deepEqual(
+    parseImport("flight.csv", text).records,
+    parseFile("flight.csv", text),
+  );
+});

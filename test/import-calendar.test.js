@@ -75,3 +75,14 @@ test("cancellations stay excluded and unsupported events are reported", () => {
     /Recurring/,
   );
 });
+
+test("skip explicit calendar zones that disagree with the departure airport", () => {
+  const local = sample.replace(
+    "DTSTART:20250612T124500Z",
+    "DTSTART;TZID=Europe/London:20250612T134500",
+  );
+  assert.equal(read(local).records[0].original.time, "13:45");
+  const result = read(local.replace("Europe/London", "America/Los_Angeles"));
+  assert.equal(result.records.length, 0);
+  assert.match(result.warnings[0], /time zone/);
+});

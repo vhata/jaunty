@@ -115,7 +115,17 @@ export function tripFile(name, trips, skipped = []) {
       throw Error(name + " needs an events list for each trip.");
     for (const event of trip.events) {
       record++;
-      if (String(trip.not_traveling) === "true") {
+      const flag = String(trip.not_traveling ?? "")
+        .trim()
+        .toLowerCase();
+      if (!["", "true", "false"].includes(flag))
+        throw Error(
+          name +
+            ", record " +
+            record +
+            " — Expected true or false for not_traveling.",
+        );
+      if (flag === "true") {
         warnings.push(
           "Skipped record " + record + " marked as someone else’s travel.",
         );

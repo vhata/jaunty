@@ -68,7 +68,8 @@ export function parseImport(name, text) {
     );
   }
   if (
-    !has("airline", "flight") &&
+    (!has("airline", "flight") ||
+      (!has("canceled") && (has("number") || has("status")))) &&
     !has("gate departure (scheduled)") &&
     !has("flight flighty id")
   )

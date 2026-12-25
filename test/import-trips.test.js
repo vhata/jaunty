@@ -77,3 +77,15 @@ test("reject malformed files and invalid mixed trips before returning any rows",
     assert.throws(() => parseImport("bad.json", text), /bad.json/);
   }
 });
+
+test("traveler flags handle whitespace, capitalization and unknown values conservatively", () => {
+  const text =
+    "trip_name,not_traveling,type,title,start,location_start,location_end\nLisbon, TRUE ,air,JT207,2025-06-12,LHR,LIS\nLondon, false ,air,JT210,2025-06-15,LIS,LHR";
+  const result = parseImport("file.csv", text);
+  assert.equal(result.records.length, 1);
+  assert.match(result.warnings[0], /someone else/);
+  assert.throws(
+    () => parseImport("file.csv", text.replace("TRUE", "unsure")),
+    /not_traveling/,
+  );
+});

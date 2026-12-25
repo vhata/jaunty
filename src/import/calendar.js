@@ -66,6 +66,14 @@ function booking(fields, record, canceled) {
   const title = fields.SUMMARY || "";
   canceled ||= /^cancell?ed$/i.test(fields.STATUS);
   const flight = flightSummary(title);
+  if (
+    flight &&
+    fields.zone &&
+    fields.zone !== airports.get(flight.from)?.timeZone
+  )
+    throw Error(
+      "Calendar time zone differs from the departure airport. Use a UTC or airport-local time.",
+    );
   if (flight)
     return {
       ...flight,
@@ -146,6 +154,8 @@ export function calendar(name, text) {
         "STATUS",
       ].includes(key)
     ) {
+      if (key === "DTSTART")
+        fields.zone = /;TZID="?([^";]+)/i.exec(line.slice(0, split))?.[1];
       fields[key] = value.replace(/\\([,;\\nN])/g, (_, c) =>
         /[nN]/.test(c) ? " " : c,
       );
