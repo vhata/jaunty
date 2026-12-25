@@ -8,7 +8,7 @@ export const newKey = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 
 // Separate the credential the Worker receives from the browser-only
 // encryption key. The input is 32 random bytes, never a user password.
-async function credentials(key) {
+async function credentials(key, context = "jaunty.v1") {
   const text = key.trim().toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(text))
     throw Error("Paste the full 64-character access key.");
@@ -23,7 +23,7 @@ async function credentials(key) {
   const params = (label) => ({
     name: "HKDF",
     hash: "SHA-256",
-    salt: encoder.encode("jaunty.v1"),
+    salt: encoder.encode(context),
     info: encoder.encode(label),
   });
   const token = await crypto.subtle.deriveBits(
@@ -146,8 +146,7 @@ function toBase64(bytes) {
   return btoa(text);
 }
 
-export async function save(key, log, baseVersion = 0) {
-  const { secret, token } = await credentials(key);
+async function encrypt(secret, log) {
   const plaintext = encoder.encode(JSON.stringify(snapshot(log)));
   if (plaintext.length > 1400000)
     throw Error("This backup exceeds the 1.4 MB limit.");
@@ -160,9 +159,47 @@ export async function save(key, log, baseVersion = 0) {
   const bytes = new Uint8Array(iv.length + encrypted.byteLength);
   bytes.set(iv);
   bytes.set(new Uint8Array(encrypted), iv.length);
+  return toBase64(bytes);
+}
+
+async function decrypt(secret, ciphertext) {
+  const bytes = Uint8Array.from(atob(ciphertext), (ch) => ch.charCodeAt(0));
+  const plaintext = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: bytes.subarray(0, 12) },
+    secret,
+    bytes.subarray(12),
+  );
+  return snapshot(JSON.parse(new TextDecoder().decode(plaintext)));
+}
+
+// Bind private logs to this account and keep their keys separate from
+// the guest backup, even if a traveler supplies the same recovery key.
+function accountCredentials(key, userId) {
+  if (typeof userId !== "string" || !userId) throw Error("Missing account ID.");
+  return credentials(key, "jaunty.account.v1:" + userId);
+}
+
+export async function sealLog(key, userId, log) {
+  const { secret, token } = await accountCredentials(key, userId);
+  return { ciphertext: await encrypt(secret, log), writeToken: token };
+}
+
+export async function openLog(key, userId, ciphertext) {
+  const { secret } = await accountCredentials(key, userId);
+  try {
+    return await decrypt(secret, ciphertext);
+  } catch {
+    throw Error(
+      "Could not unlock these trips. Check your recovery key and try again.",
+    );
+  }
+}
+
+export async function save(key, log, baseVersion = 0) {
+  const { secret, token } = await credentials(key);
   const { version } = await api(token, "backup", "PUT", {
     version: baseVersion,
-    ciphertext: toBase64(bytes),
+    ciphertext: await encrypt(secret, log),
   });
   return version;
 }
@@ -171,14 +208,8 @@ export async function load(key) {
   const { secret, token } = await credentials(key);
   const { ciphertext, version } = await api(token, "backup", "GET");
   try {
-    const bytes = Uint8Array.from(atob(ciphertext), (ch) => ch.charCodeAt(0));
-    const plaintext = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: bytes.subarray(0, 12) },
-      secret,
-      bytes.subarray(12),
-    );
     return {
-      ...snapshot(JSON.parse(new TextDecoder().decode(plaintext))),
+      ...(await decrypt(secret, ciphertext)),
       version,
     };
   } catch {
