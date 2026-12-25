@@ -74,3 +74,7 @@ inline text and structured flight reservations. It never renders email
 HTML or connects to an inbox. Attachments, arbitrary prose and other
 reservation types are outside its scope. Review each flight and add
 anything missing before discarding the message.
+
+A structured flight with an explicit UTC or numeric offset is converted
+to the departure airport’s local date and time. Without an offset Jaunty
+uses the time as written.

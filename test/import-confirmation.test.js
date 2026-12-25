@@ -67,3 +67,25 @@ test("read encoded text bodies but ignore attachments and incomplete confirmatio
     /message.eml/,
   );
 });
+
+test("equivalent offsets keep the same local departure day and key", () => {
+  const flightAt = (value) =>
+    read(sample.replace("13:45:00+01:00", value)).records[0];
+  const utc = flightAt("23:30:00Z");
+  assert.equal(utc.original.date, "2025-06-13");
+  assert.equal(utc.original.time, "00:30");
+  assert.deepEqual(flightAt("23:30:00+00:00"), utc);
+  assert.deepEqual(flightAt("19:30:00-04:00"), utc);
+});
+test("reject invalid numeric offsets and invalid dates before conversion", () => {
+  for (const dt of [
+    "2025-06-12T13:45:00+99:99",
+    "2025-06-12T13:45:00-01:60",
+    "2025-02-29T12:00:00+00:00",
+  ]) {
+    assert.throws(
+      () => read(sample.replace("2025-06-12T13:45:00+01:00", dt)),
+      /message.eml/,
+    );
+  }
+});

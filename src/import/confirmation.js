@@ -1,4 +1,4 @@
-import { flightSummary, departureUTC } from "./calendar.js";
+import { flightSummary, localDeparture } from "./calendar.js";
 import { itineraryFile } from "./trips.js";
 
 // Read inline text only. Never render a message or follow its URLs.
@@ -46,8 +46,9 @@ function reservation(item) {
     );
   if (!from || !to || !dt) throw Error("Missing airports or flight departure.");
   const [, date, time, seconds = "00", zone] = dt;
-  const departure =
-    zone === "Z" ? departureUTC(from, date, time, seconds) : { date, time };
+  const departure = zone
+    ? localDeparture(from, date, time, seconds, zone)
+    : { date, time };
   const code = f.airline?.iataCode || f.provider?.iataCode || "";
   const number = String(f.flightNumber ?? "");
   return {

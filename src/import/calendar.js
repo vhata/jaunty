@@ -29,10 +29,10 @@ function stamp(value, from) {
   const date = [y, m, d].join("-");
   const time = h + ":" + min;
   if (!z) return { date, time };
-  return departureUTC(from, date, time, sec);
+  return localDeparture(from, date, time, sec);
 }
 
-export function departureUTC(from, date, time, sec) {
+export function localDeparture(from, date, time, sec, offset = "Z") {
   if (!from)
     throw Error(
       "UTC plan times need a local time zone. Add this plan by hand.",
@@ -42,10 +42,15 @@ export function departureUTC(from, date, time, sec) {
     throw Error(
       "No time zone for " + from + ". Supply a local departure instead.",
     );
-  const iso = date + "T" + time + ":" + sec + "Z";
-  const instant = new Date(iso);
-  if (isNaN(instant) || instant.toISOString().slice(0, 19) !== iso.slice(0, 19))
+  // Verify wall-clock fields first. Date can otherwise normalize a bad
+  // February date into March before applying the supplied offset.
+  const wall = date + "T" + time + ":" + sec;
+  const check = new Date(wall + "Z");
+  if (isNaN(check) || check.toISOString().slice(0, 19) !== wall)
     throw Error("Invalid UTC date or time.");
+  if (!/^(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(offset))
+    throw Error("Invalid offset.");
+  const instant = new Date(wall + offset);
   const format = new Intl.DateTimeFormat("en-GB", {
     timeZone,
     year: "numeric",
