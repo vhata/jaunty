@@ -53,6 +53,11 @@ test("sign in, find the same trips on a second device, and leave none on a share
   await expect(dialog).toContainText("where the service can read them");
   await dialog.getByRole("link", { name: "Continue with Test" }).click();
   const account = page.getByRole("button", { name: /Alex/ });
+  // A new account is asked how to keep its trips before anything else.
+  await expect(page.locator("#app")).toContainText(
+    "How should Jaunty keep your trips?",
+  );
+  await click(page, "Use Standard");
   await expect(account).toContainText("Saved");
   await expect(page.locator("article")).toHaveCount(0);
   expect(await stored(page)).toContain("jaunty.v1");
@@ -114,6 +119,7 @@ test("an account shares chosen items, replaces them with a warning and stops", a
 }) => {
   await fresh(page, baseURL, "alex");
   await page.goto("/auth/test/start?user=alex");
+  await click(page, "Use Standard");
   await addFlight(page, "LIS", "Lisbon weekend");
   await click(page, "Add a plan");
   const dialog = page.getByRole("dialog");
@@ -173,4 +179,93 @@ test("an account shares chosen items, replaces them with a warning and stops", a
   await click(page, "Sign out");
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   expect(await stored(page)).toEqual([]);
+});
+
+test("a private account is sealed on the server and opens only with its key", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await fresh(page, baseURL, "sam");
+  await page.goto("/auth/test/start?user=sam");
+  await click(page, "Use Private");
+  const dialog = page.getByRole("dialog");
+  const key = await dialog.getByLabel("Recovery key").inputValue();
+  await dialog.getByLabel(/Paste the key here/).fill(key);
+  await click(page, "Keep my trips private");
+  await addFlight(page, "LIS", "Lisbon weekend");
+  await expect(page.getByRole("button", { name: /^Share / })).toHaveCount(0);
+
+  // What the server holds for this account is sealed text and no more.
+  const { user } = await (await page.request.get("/api/session")).json();
+  const headers = { "X-Jaunty-User": user.id, Origin: baseURL };
+  const held = await (await page.request.get("/api/log", { headers })).json();
+  expect(Object.keys(held).sort()).toEqual(["ciphertext", "mode", "revision"]);
+  expect(held.mode).toBe("private");
+  for (const readable of ["Lisbon", "LHR", key])
+    expect(JSON.stringify(held)).not.toContain(readable);
+  // Without the key the server takes neither readable nor sealed text,
+  // and publishes nothing.
+  const refuse = async (data, extra = {}) =>
+    expect(
+      (
+        await page.request.put("/api/log", {
+          headers: { ...headers, ...extra },
+          data: { revision: held.revision, ...data },
+        })
+      ).status(),
+    ).toBe(403);
+  await refuse({ mode: "standard", history: [], plans: [] });
+  await refuse({ mode: "private", ciphertext: held.ciphertext });
+  await refuse(
+    { mode: "private", ciphertext: held.ciphertext },
+    { "X-Jaunty-Write": "0".repeat(64) },
+  );
+  expect(
+    (
+      await page.request.put("/api/account/share", {
+        headers,
+        data: { current: null, items: [] },
+      })
+    ).status(),
+  ).toBe(403);
+
+  // A phone signed in to the same account is locked until it has the key.
+  const phone = await (await browser.newContext({ baseURL })).newPage();
+  const quiet = [];
+  phone.on(
+    "console",
+    (msg) => msg.type() === "error" && quiet.push(msg.text()),
+  );
+  await phone.goto("/auth/test/start?user=sam");
+  await expect(phone.locator("#app")).toContainText("Your trips are locked");
+  await expect(phone.locator("article")).toHaveCount(0);
+  await phone.getByLabel("Recovery key").fill("1".repeat(64));
+  await click(phone, "Unlock");
+  await expect(phone.locator("#app").getByRole("alert")).toContainText(
+    "Could not unlock",
+  );
+  await phone.getByLabel("Recovery key").fill(key);
+  await click(phone, "Unlock");
+  await expect(phone.locator("article")).toContainText("Lisbon weekend");
+  await addFlight(phone, "OPO", "Porto");
+
+  // The first device is behind and is refused. After a reload it must
+  // unlock again, and then sees both trips.
+  await click(page, "Add a flight");
+  await page.getByLabel("From", { exact: true }).fill("LHR");
+  await page.getByLabel("To", { exact: true }).fill("MAD");
+  await click(page, "Add as flown");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "changed on another device",
+  );
+  errors = errors.filter((e) => !e.includes("status of 409"));
+  await page.reload();
+  await expect(page.locator("#app")).toContainText("Your trips are locked");
+  await page.getByLabel("Recovery key").fill(key);
+  await click(page, "Unlock");
+  await expect(page.locator("article")).toHaveCount(2);
+  expect(await stored(page)).toEqual([]);
+  expect(quiet).toEqual([]);
+  await phone.context().close();
 });
