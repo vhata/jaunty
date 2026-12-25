@@ -80,39 +80,48 @@ async function api(token, path, method, data) {
 function snapshot({ history, plans }) {
   const ids = new Set();
   function entries(list, field, parse, statuses) {
-    if (!Array.isArray(list)) throw Error();
-    return list.map((entry) => {
-      const { id, key, canceled, status, sources, original } = entry;
-      if (
-        typeof id !== "string" ||
-        !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id) ||
-        ids.has(id) ||
-        !statuses.includes(status) ||
-        (canceled !== undefined && typeof canceled !== "boolean") ||
-        (canceled && status !== statuses.at(-1)) ||
-        !Array.isArray(sources) ||
-        (sources.length && (typeof key !== "string" || !key)) ||
-        (!sources.length && key !== undefined)
-      )
-        throw Error();
-      ids.add(id);
-      return {
-        id,
-        status,
-        ...(sources.length ? { key, canceled } : {}),
-        original: parse(original),
-        [field]: parse(entry[field]),
-        sources: sources.map(({ name, record, trip }) => {
-          if (
-            typeof name !== "string" ||
-            typeof trip !== "string" ||
-            !Number.isSafeInteger(record) ||
-            record < 1
-          )
-            throw Error();
-          return { name, record, trip };
-        }),
-      };
+    if (!Array.isArray(list)) throw Error("Missing " + field + " list.");
+    return list.map((entry, index) => {
+      try {
+        const { id, key, canceled, status, sources, original } = entry;
+        if (
+          typeof id !== "string" ||
+          !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id) ||
+          ids.has(id) ||
+          !statuses.includes(status) ||
+          (canceled !== undefined && typeof canceled !== "boolean") ||
+          (canceled && status !== statuses.at(-1)) ||
+          !Array.isArray(sources) ||
+          (sources.length && (typeof key !== "string" || !key)) ||
+          (!sources.length && key !== undefined)
+        )
+          throw Error();
+        ids.add(id);
+        return {
+          id,
+          status,
+          ...(sources.length ? { key, canceled } : {}),
+          original: parse(original),
+          [field]: parse(entry[field]),
+          sources: sources.map(({ name, record, trip }) => {
+            if (
+              typeof name !== "string" ||
+              typeof trip !== "string" ||
+              !Number.isSafeInteger(record) ||
+              record < 1
+            )
+              throw Error();
+            return { name, record, trip };
+          }),
+        };
+      } catch (cause) {
+        const kind = field === "flight" ? "Flight" : "Plan";
+        const detail =
+          cause instanceof TypeError || !cause.message
+            ? "The record could not be validated."
+            : cause.message;
+        throw Error(kind + " " + (index + 1) + " — " + detail);
+      }
     });
   }
   return {
@@ -134,14 +143,7 @@ function toBase64(bytes) {
 
 export async function save(key, log, baseVersion = 0) {
   const { secret, token } = await credentials(key);
-  let plaintext;
-  try {
-    plaintext = encoder.encode(JSON.stringify(snapshot(log)));
-  } catch {
-    throw Error(
-      "Some records could not be validated. Check the log before saving.",
-    );
-  }
+  const plaintext = encoder.encode(JSON.stringify(snapshot(log)));
   if (plaintext.length > 1400000)
     throw Error("This backup exceeds the 1.4 MB limit.");
   const iv = crypto.getRandomValues(new Uint8Array(12));

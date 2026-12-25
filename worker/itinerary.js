@@ -1,4 +1,4 @@
-import { escape } from "../src/format.js";
+import { escape, dateLabel } from "../src/format.js";
 
 const itemId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?:-start|-end)?$/;
 const fields = ["id", "title", "date", "time"];
@@ -75,24 +75,34 @@ export function calendar(items, updated, revision) {
 }
 
 export function page(items) {
+  const stops = items.map(
+    ({ title, date, time }) =>
+      `<li><time>${dateLabel(date)}<b>${escape(time || "All day")}</b></time><span>${escape(title)}</span></li>`,
+  );
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shared itinerary · Jaunty</title>
+<link rel="icon" href="/mark.svg">
 <style>
-body{margin:0;background:#fbf8ef;color:#133d4c;font:1.1rem/1.5 system-ui,sans-serif}
-main{max-width:40rem;margin:auto;padding:2rem 1.25rem;overflow-wrap:anywhere}
-h1{font:bold clamp(2rem,8vw,3.2rem) Georgia,serif;margin:.25em 0}
-strong{color:#ad361c;font:bold italic 1.5rem Georgia,serif}
-ol{list-style:none;padding:0;border-top:3px solid #133d4c}
-li{padding:1rem 0;border-bottom:1px solid #c9c6be;display:grid;gap:.25rem}
-time{font-size:.875rem;font-weight:bold;letter-spacing:.05em;color:#226855}
-</style></head><body><main><strong>Jaunty</strong>
-<h1>Shared itinerary</h1><p>Times are local to each stop. Anyone with this link can see these plans.</p>
-<ol>${items
-    .map(
-      ({ title, date, time }) =>
-        `<li><time>${escape(date)} ${escape(time)}</time>${escape(title)}</li>`,
-    )
-    .join("")}</ol></main></body></html>`;
+body{margin:0;background:#faf8ef;color:#153946;font:1rem/1.5 system-ui,sans-serif}
+main{max-width:42rem;margin:auto;padding:2rem 1rem;overflow-wrap:anywhere}
+header{display:flex;align-items:center;gap:.6rem;font:italic bold 2rem Georgia,serif;letter-spacing:-.05em}
+section{margin:2rem 0 1rem;border-radius:1.25rem;overflow:hidden;background:#fffef8;border:1px solid #d6d7c9}
+div{background:#153946;color:#fffef8;padding:1.5rem}
+h1{font:normal clamp(2rem,7vw,3.5rem) Georgia,serif;letter-spacing:-.045em;margin:0}
+p{margin:.4rem 0 0;color:#4d656b;font-size:.95rem}
+div p{color:#a8e6d5}
+ol{list-style:none;padding:0 1rem;margin:0}
+li{display:grid;grid-template-columns:7rem 1fr;align-items:center;padding:1.2rem 0;gap:1rem}
+li+li{border-top:1px dashed #c9c6be}
+span{font-weight:650}
+time{font-size:.8rem;color:#4d656b;border-right:1px solid #d6d7c9}
+b{display:block;font-size:1.2rem;font-variant-numeric:tabular-nums;color:#b63c1d}
+@media(max-width:420px){li{grid-template-columns:5.8rem 1fr;gap:.75rem}div{padding:1rem}}
+</style></head><body><main>
+<header><img src="/mark.svg" width="36" height="36" alt="">Jaunty</header>
+<section><div><h1>Shared itinerary</h1><p>Times are local to each stop.</p></div>
+<ol>${stops.join("")}</ol></section>
+<p>Anyone with this link can see these plans.</p></main></body></html>`;
 }

@@ -4,6 +4,7 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist" },
   "main": "./worker/index.js",
+  "build": { "command": "node worker/check-binding.js", "watch_dir": "worker" },
   "d1_databases": [
     {
       "binding": "DB",

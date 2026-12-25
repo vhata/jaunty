@@ -10,7 +10,6 @@ npm ci
 npm run check
 npm run e2e
 npm run test:cloudflare
-npx wrangler deploy --dry-run
 ```
 
 These checks need no Cloudflare login and publish nothing. For Playwright
@@ -100,6 +99,8 @@ npx wrangler d1 create jaunty --no-update-config
 Copy the returned database UUID (or the existing Jaunty UUID from the list)
 into `database_id` in `wrangler.jsonc`, replacing the all-zero local placeholder.
 Keep the binding named `DB`. Never paste an API token or travel access key there.
+Wrangler's build check refuses deployment, including a dry run, while the
+placeholder is present. Local development works with the placeholder.
 Check that the dry run lists the intended D1 binding and rate limiter.
 
 ```sh

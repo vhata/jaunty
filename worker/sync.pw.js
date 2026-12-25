@@ -58,6 +58,12 @@ test("encrypted snapshots round trip, retain evidence and reject stale writes", 
       return sync.save(key, data);
     }, log),
   ).rejects.toThrow(/validated/);
+  await expect(
+    page.evaluate((data) => {
+      data.history[0].flight.from = "ZZZ";
+      return sync.save(key, data);
+    }, log),
+  ).rejects.toThrow(/Flight 1.*ZZZ/);
   const first = page.waitForRequest("**/api/backup");
   const version = await page.evaluate((data) => sync.save(key, data), log);
   const request = await first;
@@ -132,7 +138,15 @@ test("only explicitly selected fields reach the share page and calendar, both re
   expect(response.headers()["referrer-policy"]).toBe("no-referrer");
   await expect(guest.locator("li")).toHaveCount(2);
   await expect(guest.locator("li").last()).toContainText(items[1].title);
+  await guest.locator("main img").evaluate((img) => img.decode());
+  expect(
+    await guest.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   await guest.screenshot({ path: ".evidence/workers-trip.png" });
+  await guest.setViewportSize({ width: 1100, height: 800 });
+  await guest.screenshot({ path: ".evidence/workers-trip-wide.png" });
   items[0].time = "14:00";
   expect(await page.evaluate((data) => sync.share(key, data), items)).toEqual(
     links,
