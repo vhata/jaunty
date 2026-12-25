@@ -16,6 +16,11 @@ export function checkBinding(config, command) {
 }
 
 if (import.meta.main) {
+  if (
+    process.argv.includes("--local-only") &&
+    process.env.WRANGLER_COMMAND !== "dev"
+  )
+    throw Error("The smoke environment is for local browser tests only.");
   checkBinding(
     readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"),
     process.env.WRANGLER_COMMAND,

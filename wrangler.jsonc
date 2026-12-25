@@ -20,4 +20,29 @@
       "simple": { "limit": 60, "period": 60 },
     },
   ],
+
+  // Playwright exercises several travelers from one machine in seconds.
+  "env": {
+    "smoke": {
+      "build": {
+        "command": "node worker/check-binding.js --local-only",
+        "watch_dir": "worker",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "jaunty-smoke",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "worker/migrations",
+        },
+      ],
+      "ratelimits": [
+        {
+          "name": "LIMIT",
+          "namespace_id": "1472",
+          "simple": { "limit": 1000, "period": 60 },
+        },
+      ],
+    },
+  },
 }

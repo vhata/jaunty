@@ -23,7 +23,10 @@ Chromium set `export PLAYWRIGHT_CHANNEL=chromium` before the browser tests.
 The Workers suite builds the site, applies migrations to a local D1 database
 under `.wrangler/smoke` and starts Wrangler on 127.0.0.1 port 8787. It checks
 the browser policy, export and print layout, encrypted sync, conflicting
-saves and link revocation with fictional data.
+saves and link revocation with fictional data. Set `JAUNTY_WORKER_PORT`
+to an unused port for concurrent worktrees. The local-only `smoke`
+environment allows the suite's burst of requests. The default Worker
+keeps its limit of 60 API requests per minute per IP and location.
 
 For a manual trial run `npm run cloudflare` and open http://127.0.0.1:8787/.
 This applies migrations to a separate local database in `.wrangler/state`.
@@ -104,7 +107,8 @@ npx wrangler d1 create jaunty --no-update-config
 ```
 
 Copy the returned database UUID (or the existing Jaunty UUID from the list)
-into `database_id` in `wrangler.jsonc`, replacing the all-zero local placeholder.
+into the top-level `d1_databases` entry in `wrangler.jsonc`, replacing the
+all-zero `database_id`. Leave the test binding under `env.smoke` unchanged.
 Keep the binding named `DB`. Never paste an API token or travel access key there.
 Wrangler's build check refuses deployment, including a dry run, while the
 placeholder is present. Local development works with the placeholder.
