@@ -16,7 +16,7 @@ const log = {
     manualPlan({
       kind: "stay",
       title: "Hotel",
-      reference: "TEST42",
+      reference: "TEST-42",
       notes: "Private notes",
       start: "2025-06-12",
     }),
@@ -38,7 +38,7 @@ test("private logs preserve decisions and sources across devices without sending
   );
   assert.doesNotMatch(
     JSON.stringify(first),
-    /old-booking|Lisbon weekend|Private notes|TEST42/,
+    /old-booking|Lisbon weekend|Private notes|TEST-42/,
   );
 });
 
@@ -55,7 +55,15 @@ test("a private log needs the right key and account and rejects damaged or malfo
   ])
     await assert.rejects(openLog(secret, owner, data), /unlock/);
   await assert.rejects(sealLog(key, "", log), /account/);
-  await assert.rejects(sealLog("short", alex, log), /64-character/);
+  await assert.rejects(
+    sealLog("short", alex, log),
+    /64-character recovery key/,
+  );
+  await assert.rejects(
+    openLog("short", alex, ciphertext),
+    /64-character recovery key/,
+  );
+  await assert.rejects(load("short"), /64-character access key/);
   await assert.rejects(
     sealLog(key, alex, { history: [...rows, ...rows], plans: [] }),
     /Flight 2/,

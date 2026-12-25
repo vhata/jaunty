@@ -8,10 +8,14 @@ export const newKey = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 
 // Separate the credential the Worker receives from the browser-only
 // encryption key. The input is 32 random bytes, never a user password.
-async function credentials(key, context = "jaunty.v1") {
+async function credentials(key, userId) {
   const text = key.trim().toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(text))
-    throw Error("Paste the full 64-character access key.");
+    throw Error(
+      userId
+        ? "Paste the full 64-character recovery key."
+        : "Paste the full 64-character access key.",
+    );
   if (!crypto.subtle) throw Error("Open Jaunty over HTTPS to use sync.");
   const material = await crypto.subtle.importKey(
     "raw",
@@ -23,7 +27,7 @@ async function credentials(key, context = "jaunty.v1") {
   const params = (label) => ({
     name: "HKDF",
     hash: "SHA-256",
-    salt: encoder.encode(context),
+    salt: encoder.encode(userId ? "jaunty.account.v1:" + userId : "jaunty.v1"),
     info: encoder.encode(label),
   });
   const token = await crypto.subtle.deriveBits(
@@ -176,7 +180,7 @@ async function decrypt(secret, ciphertext) {
 // the guest backup, even if a traveler supplies the same recovery key.
 function accountCredentials(key, userId) {
   if (typeof userId !== "string" || !userId) throw Error("Missing account ID.");
-  return credentials(key, "jaunty.account.v1:" + userId);
+  return credentials(key, userId);
 }
 
 export async function sealLog(key, userId, log) {
