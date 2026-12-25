@@ -193,3 +193,18 @@ test("rows from another source keep their own record numbers and match CSV keys"
     /trips\.json, record 4 — Unknown airport/,
   );
 });
+
+test("a CSV column named record cannot replace the row's own number", () => {
+  const made = parseFile(
+    "x.csv",
+    "from,to,record\nLHR,LIS,<img src=x onerror=alert(1)>\nLIS,LHR,99\n",
+  );
+  assert.deepEqual(
+    made.map((r) => r.source.record),
+    [1, 2],
+  );
+  assert.throws(
+    () => flightRecords("x.json", [{ record: "<b>", from: "LHR", to: "LIS" }]),
+    /whole number/,
+  );
+});

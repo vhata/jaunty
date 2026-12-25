@@ -110,7 +110,7 @@ const sources = (e) =>
   e.sources
     .map(
       (s) =>
-        `${escape(s.name)} · record ${s.record}${s.trip ? " · " + escape(s.trip) : ""}`,
+        `${escape(s.name)} · record ${escape(s.record)}${s.trip ? " · " + escape(s.trip) : ""}`,
     )
     .join("<br>") || "Entered by hand";
 const pending = (group) => group.some((e) => e.status === "pending");

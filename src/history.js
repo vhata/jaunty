@@ -1,9 +1,9 @@
 import Papa from "papaparse";
 const { default: data } = await import("./airports.generated.js");
 export const airports = new Map(
-  data.map(([code, name, lon, lat, country, continent]) => [
+  data.map(([code, name, lon, lat, country, continent, timeZone]) => [
     code,
-    { name, point: [lon, lat], country, continent },
+    { name, point: [lon, lat], country, continent, timeZone },
   ]),
 );
 
@@ -59,8 +59,11 @@ export function parseFile(name, text) {
     );
   }
   // Undo the spreadsheet escape on exported trip names.
-  for (const row of data)
+  // Number the rows here. A column named record is an extra to ignore.
+  data.forEach((row, i) => {
     if (/^'[=+@-]/.test(row.trip)) row.trip = row.trip.slice(1);
+    row.record = i + 1;
+  });
   return flightRecords(name, data);
 }
 
@@ -70,6 +73,8 @@ export function flightRecords(name, rows) {
   const occurrences = new Map();
   return rows.map((row, i) => {
     const record = row.record ?? i + 1;
+    if (!Number.isSafeInteger(record) || record < 1)
+      throw Error(`${name} — Use a positive whole number for each record.`);
     try {
       const original = flight(row);
       const canceled = ["cancelled", "canceled"].includes(
