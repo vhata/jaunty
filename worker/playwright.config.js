@@ -16,7 +16,7 @@ export default defineConfig({
   webServer: {
     cwd: import.meta.dirname + "/..",
     command:
-      "npm run build && npm run db:local -- --env smoke --persist-to .wrangler/smoke && wrangler dev --local --env smoke --ip 127.0.0.1 --port " +
+      "npm run build && npm run db:local -- --env smoke --persist-to .wrangler/smoke && wrangler dev worker/auth-smoke.js --local --env smoke --ip 127.0.0.1 --port " +
       port +
       " --persist-to .wrangler/smoke",
     url: baseURL,

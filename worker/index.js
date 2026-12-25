@@ -1,3 +1,5 @@
+import { accountLog } from "./log.js";
+import { account } from "./auth.js";
 import { publicItems, calendar, page } from "./itinerary.js";
 
 const headers = {
@@ -137,11 +139,30 @@ async function visit(db, token, feed) {
   );
 }
 
-async function route(request, env) {
+async function route(request, env, fixture) {
   const url = new URL(request.url);
   const shared = /^\/trip\/([a-f0-9-]{36})(\.ics)?$/.exec(url.pathname);
   if (shared && request.method === "GET")
     return visit(env.DB, shared[1], shared[2]);
+  if (
+    url.pathname.startsWith("/auth/") ||
+    ["/api/session", "/api/account", "/api/account/share", "/api/log"].includes(
+      url.pathname,
+    )
+  ) {
+    const origin = request.headers.get("Origin");
+    if (origin && origin !== url.origin) return error(403);
+    const { success } = await env.LIMIT.limit({
+      key: request.headers.get("CF-Connecting-IP") || "local",
+    });
+    if (!success) return error(429);
+    return account(
+      request,
+      env,
+      { headers, json, error, publish, body, accountLog },
+      fixture,
+    );
+  }
   if (!["/api/backup", "/api/share"].includes(url.pathname)) return error(404);
   if (!["GET", "PUT", "DELETE"].includes(request.method)) return error(405);
   const origin = request.headers.get("Origin");
@@ -164,13 +185,16 @@ async function route(request, env) {
     : publish(request, env.DB, owner);
 }
 
-export default {
-  async fetch(request, env) {
-    try {
-      return await route(request, env);
-    } catch (cause) {
-      // No tokens, payloads or database errors in client responses or logs.
-      return cause instanceof Response ? cause : error(503);
-    }
-  },
-};
+export function createWorker(fixture) {
+  return {
+    async fetch(request, env) {
+      try {
+        return await route(request, env, fixture);
+      } catch (cause) {
+        // No tokens, payloads or database errors in client responses or logs.
+        return cause instanceof Response ? cause : error(503);
+      }
+    },
+  };
+}
+export default createWorker();
