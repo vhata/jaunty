@@ -59,6 +59,16 @@ the commit message. Git keeps the history.
   deleted account and log are gone, old sessions and revoked links fail,
   and the other traveler's log still opens.
 
+- `account-read-limits` — **Keep returning travelers signed in during
+  bursts of normal use.** Review in `jaunty-prod` #779, 25 December 2026,
+  found that session reads, tab checks, imports and writes share one
+  per-address limit. Start with `worker/index.js` and `wrangler.jsonc`.
+  Compare separate limits for account reads and writes using a local
+  limiter and several fictional travelers sharing an address. Exercise
+  a long import and tab switches. Verify normal reads still work, abuse
+  is bounded, and a refused read shows a retry without switching to
+  guest data or losing an edit.
+
 ## Blocked
 
 - `traveler-walkthrough` — **Find out whether a traveler can explain and
