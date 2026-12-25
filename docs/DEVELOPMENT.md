@@ -49,6 +49,7 @@ format or account connection is assumed.
   directory automatically before development, testing and building.
 - `npm run e2e` requires Google Chrome. Playwright builds and serves the
   site on 127.0.0.1 port 4178 and runs headless desktop and phone layouts.
+  Set `JAUNTY_E2E_PORT` to another port to run it from a second worktree.
   Screenshots in `.evidence/` are replaced on each run. For a local
   Playwright Chromium installation use `PLAYWRIGHT_CHANNEL=chromium npm run e2e`.
 - Inspect the screenshots and walk through the decision with a traveler

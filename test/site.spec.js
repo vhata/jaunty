@@ -23,7 +23,7 @@ async function upload(page, paths) {
   await click(page, "Import for review");
 }
 let errors;
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, baseURL }) => {
   errors = [];
   page.on("pageerror", (error) => {
     console.log(error);
@@ -36,10 +36,7 @@ test.beforeEach(async ({ page }) => {
     }
   });
   page.on("request", (req) => {
-    if (
-      !req.url().startsWith("http://127.0.0.1:4178/") &&
-      !req.url().startsWith("blob:")
-    )
+    if (!req.url().startsWith(baseURL + "/") && !req.url().startsWith("blob:"))
       errors.push(req.url());
   });
   await page.goto("/");

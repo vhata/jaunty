@@ -5,6 +5,7 @@ import {
   csv,
   decide,
   flight,
+  flightRecords,
   importRecords,
   manual,
   parseFile,
@@ -158,4 +159,37 @@ test("spreadsheet-safe export can be imported at the trip length limit", () => {
   const output = csv([manual({ from: "LHR", to: "LIS", trip })]);
   assert.match(output, /'\+/);
   assert.equal(parseFile("flights.csv", output)[0].original.trip, trip);
+});
+
+test("rows from another source keep their own record numbers and match CSV keys", () => {
+  const rows = [
+    {
+      record: 7,
+      from: "lhr",
+      to: "lis",
+      date: "2025-06-12",
+      time: "13:45",
+      number: "jt 207",
+      trip: "=Lisbon",
+    },
+    { record: 9, from: "LIS", to: "LHR", status: "Cancelled" },
+  ];
+  const made = flightRecords("trips.json", rows);
+  assert.deepEqual(made[0].source, {
+    name: "trips.json",
+    record: 7,
+    trip: "=Lisbon",
+  });
+  assert.equal(made[1].canceled, true);
+  assert.equal(
+    made[0].key,
+    parseFile(
+      "x.csv",
+      "from,to,date,time,number\nLHR,LIS,2025-06-12,13:45,JT207\n",
+    )[0].key,
+  );
+  assert.throws(
+    () => flightRecords("trips.json", [{ record: 4, from: "LHR", to: "ZZZ" }]),
+    /trips\.json, record 4 — Unknown airport/,
+  );
 });

@@ -58,11 +58,19 @@ export function parseFile(name, text) {
       `${name} needs a CSV header with from,to and data rows of the same width.`,
     );
   }
+  // Undo the spreadsheet escape on exported trip names.
+  for (const row of data)
+    if (/^'[=+@-]/.test(row.trip)) row.trip = row.trip.slice(1);
+  return flightRecords(name, data);
+}
+
+// Turn rows from any source into reviewable records. A row may carry its
+// own record number when the source file numbers items differently.
+export function flightRecords(name, rows) {
   const occurrences = new Map();
-  return data.map((row, i) => {
+  return rows.map((row, i) => {
+    const record = row.record ?? i + 1;
     try {
-      // Undo the spreadsheet escape on exported trip names.
-      if (/^'[=+@-]/.test(row.trip)) row.trip = row.trip.slice(1);
       const original = flight(row);
       const canceled = ["cancelled", "canceled"].includes(
         row.status?.trim().toLowerCase(),
@@ -86,10 +94,10 @@ export function parseFile(name, text) {
         key,
         original,
         canceled,
-        source: { name, record: i + 1, trip: original.trip },
+        source: { name, record, trip: original.trip },
       };
     } catch (error) {
-      throw Error(`${name}, record ${i + 1} — ${error.message}`);
+      throw Error(`${name}, record ${record} — ${error.message}`);
     }
   });
 }

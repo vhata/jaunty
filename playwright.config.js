@@ -1,4 +1,7 @@
 import { defineConfig } from "@playwright/test";
+// Set JAUNTY_E2E_PORT to run suites from several worktrees at once.
+const port = process.env.JAUNTY_E2E_PORT || 4178;
+const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "test",
   testMatch: "**/*.spec.js",
@@ -6,7 +9,7 @@ export default defineConfig({
   workers: 1,
   timeout: 15000,
   use: {
-    baseURL: "http://127.0.0.1:4178",
+    baseURL,
     channel: process.env.PLAYWRIGHT_CHANNEL || "chrome",
     headless: true,
     actionTimeout: 4000,
@@ -23,9 +26,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command:
-      "npm run build && npm exec -- vite preview --host 127.0.0.1 --port 4178 --strictPort",
-    url: "http://127.0.0.1:4178",
+    command: `npm run build && npm exec -- vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+    url: baseURL,
     timeout: 30000,
   },
 });
