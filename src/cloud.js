@@ -1,4 +1,12 @@
-import { newKey, save, load, erase, share, revoke } from "./sync.js";
+import {
+  newKey,
+  save,
+  load,
+  erase,
+  share,
+  revoke,
+  currentShare,
+} from "./sync.js";
 import { escape, count, dayLabel } from "./format.js";
 
 // The access key, the version of the last backup made with it and the
@@ -24,12 +32,52 @@ const when = (iso) =>
 const copyField = (label, value) =>
   `<label>${label}<span class="copy"><input readonly value="${escape(value)}"><button type="button" data-action="copy" data-value="${escape(value)}">Copy</button></span></label>`;
 
+export const hasKey = () => Boolean(read().key);
+
 export async function copy(button, notify) {
   try {
     await navigator.clipboard.writeText(button.dataset.value);
     notify("Copied.");
   } catch {
     notify("Select the text and copy it by hand.");
+  }
+}
+
+// A dialog may sit open while another tab edits the log, makes a backup
+// or shares a trip. Refuse to act on what this tab only remembers.
+function guard(app, shown) {
+  app.fresh();
+  if (JSON.stringify(read()) !== JSON.stringify(shown))
+    throw Error(
+      "Backup or sharing changed in another tab. Close this and open it again.",
+    );
+}
+
+// The server is the authority on what is shared. A device that opened a
+// backup, or a tab that fell behind, learns of live links here.
+async function reconcile(state) {
+  if (!state.key) return state;
+  const live = await currentShare(state.key);
+  const { shared, ...rest } = state;
+  const next = !live
+    ? rest
+    : shared?.url === live.url
+      ? state
+      : { ...rest, shared: { trip: null, ...live } };
+  if (next !== state) write(next);
+  return next;
+}
+const sharedName = (shared) =>
+  shared.trip === null
+    ? "another trip"
+    : escape(shared.trip) || "ungrouped items";
+
+// Dialogs that must ask the server before they can draw themselves.
+async function opening(app, open) {
+  try {
+    await open();
+  } catch (error) {
+    app.notify(error.message);
   }
 }
 
@@ -43,18 +91,30 @@ function showKey(app, key, lead) {
   );
 }
 
-async function restore(app, key) {
+async function restore(app, entered) {
+  const key = entered.trim().toLowerCase();
   const { history, plans, version } = await load(key);
-  const apply = () => {
+  const before = read();
+  const live =
+    before.key && before.key !== key
+      ? await currentShare(before.key).catch(() => null)
+      : null;
+  const apply = async () => {
+    guard(app, before);
+    if (live) await revoke(before.key, live.url);
     app.replace(history, plans, "Backup loaded on this device.");
-    write({ ...read(), key, version, at: new Date().toISOString() });
+    write({ key, version, at: new Date().toISOString() });
+    await reconcile(read()).catch(() => {});
   };
   const local = app.log();
-  if (!local.history.length && !local.plans.length) return apply();
+  const switching = before.key && before.key !== key;
+  if (!local.history.length && !local.plans.length && !switching)
+    return apply();
   app.modal(
     "Replace what is on this device?",
     `<p>The backup holds <b>${count(history.length, "flight record")}</b> and <b>${count(plans.length, "plan")}</b>. This device holds ${count(local.history.length, "flight record")} and ${count(local.plans.length, "plan")}, which will be replaced.</p>
-    <div class="buttons"><button class="primary" type="submit">Replace with the backup</button><button type="button" data-action="close">Keep this device as it is</button></div>`,
+    ${switching ? `<p class="caution">This device uses a different access key. ${before.at ? "Its backup stays on the server, so keep that key if you want it. " : ""}${live ? "The trip it shares will stop being shared, because its links could no longer be managed from here." : ""}</p>` : ""}
+    <div class="buttons"><button class="primary" type="submit">${live ? "Stop sharing and replace" : "Replace with the backup"}</button><button type="button" data-action="close">Keep this device as it is</button></div>`,
     apply,
   );
 }
@@ -77,9 +137,22 @@ export function backup(app) {
             <button class="primary" type="submit">Load backup</button>`,
             (fields) => restore(app, fields.get("key")),
           );
+        guard(app, state);
         const key = state.key || newKey();
-        const version = await save(key, app.log(), 0);
-        write({ ...read(), key, version, at: new Date().toISOString() });
+        // Store the key first. A backup nobody holds the key to could
+        // never be opened or deleted.
+        const held = { ...state, key };
+        write(held);
+        let version;
+        try {
+          version = await save(key, app.log(), 0);
+        } catch (error) {
+          // A copy already exists under this key. Offer it.
+          if (error.status === 409 && state.key) return restore(app, key);
+          throw error;
+        }
+        guard(app, held);
+        write({ ...held, version, at: new Date().toISOString() });
         showKey(
           app,
           key,
@@ -95,15 +168,17 @@ export function backup(app) {
     <div class="buttons"><button type="submit" value="show">${app.icon("key-round")} Show access key</button>
     <button type="submit" value="erase">Delete backup…</button></div>`,
     async (fields, submit) => {
-      const { key, version } = read();
+      const { key, version } = state;
       switch (submit.value) {
         case "save": {
+          guard(app, state);
           const next = await save(key, app.log(), version);
           write({ ...read(), version: next, at: new Date().toISOString() });
           app.close();
           return app.notify("Backed up.");
         }
         case "load":
+          guard(app, state);
           return restore(app, key);
         case "show":
           return showKey(app, key, "Enter this key on another device.");
@@ -113,8 +188,14 @@ export function backup(app) {
             `<p>This removes the encrypted copy from Jaunty's server. Your log on this device stays. A shared itinerary link keeps working until you stop sharing it.</p>
             <div class="buttons"><button type="submit">Delete backup</button><button type="button" data-action="close">Keep it</button></div>`,
             async () => {
+              guard(app, state);
               await erase(key, version);
-              const { at, version: gone, ...rest } = read();
+              // Keep the key while it still controls shared links.
+              const {
+                at,
+                version: gone,
+                ...rest
+              } = await reconcile(read()).catch(() => read());
               write(rest.shared ? rest : {});
               app.close();
               app.notify("Backup deleted.");
@@ -169,12 +250,21 @@ export function publicItems(trip, chosen) {
 function links(app, state) {
   app.modal(
     "Shared itinerary",
-    `<p>Anyone with these links can see the items you chose for <b>${escape(state.shared.trip) || "this trip"}</b>, and nothing else from your log.</p>
+    `<p>Anyone with these links can see the items chosen for <b>${sharedName(state.shared)}</b>, and nothing else from your log.</p>
     ${copyField("Page", state.shared.url)}
     ${copyField("Calendar feed", state.shared.calendar)}
     <div class="buttons"><button class="primary" type="button" data-action="close">Done</button><button type="submit">Stop sharing</button></div>`,
     async () => {
-      await revoke(state.key);
+      guard(app, state);
+      try {
+        await revoke(state.key, state.shared.url);
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        await reconcile(read());
+        throw Error(
+          "These links were replaced on another device. Close this and open it again.",
+        );
+      }
       const { shared, ...rest } = read();
       write(rest.at ? rest : {});
       app.close();
@@ -183,39 +273,60 @@ function links(app, state) {
   );
 }
 
-export function shareTrip(app, trip) {
-  const state = read();
-  const items = publicItems(trip);
-  const other = state.shared && state.shared.trip !== trip.name;
-  app.modal(
-    "Share this trip",
-    `<p>Choose what a person with the link will see. Your trip name, places, booking references, notes and source files stay private.</p>
-    ${
-      items.length
-        ? items
-            .map(
-              (
-                item,
-              ) => `<label class="option"><input type="checkbox" name="item" value="${escape(item.id)}" ${item.booked ? "" : "checked"}>
-      <span><b>${escape(item.title)}</b><small>${[dayLabel(item.date), item.time, item.booked ? "Not yet confirmed" : ""].filter(Boolean).join(" · ")}</small></span></label>`,
-            )
-            .join("")
-        : "<p><b>Nothing here has a date yet.</b> Add dates to share this trip.</p>"
-    }
-    ${other ? `<p class="caution">You already share <b>${escape(state.shared.trip) || "another trip"}</b>. Its links will show this trip instead.</p>` : ""}
-    <div class="buttons">${items.length ? `<button class="primary" type="submit" value="share">${state.shared ? "Update shared link" : "Create link"}</button>` : ""}
-    ${state.shared ? '<button type="submit" value="links">Show current links</button>' : ""}</div>`,
-    async (fields, submit) => {
-      if (submit.value === "links") return links(app, state);
-      const chosen = publicItems(trip, fields.getAll("item")).map(
-        ({ booked, ...item }) => item,
-      );
-      if (!chosen.length) throw Error("Choose at least one item to share.");
-      const key = state.key || newKey();
-      const made = await share(key, chosen);
-      const next = { ...read(), key, shared: { trip: trip.name, ...made } };
-      write(next);
-      links(app, next);
-    },
-  );
-}
+// Reachable with an empty log, so links made before a clear can be stopped.
+export const sharedLinks = (app) =>
+  opening(app, async () => {
+    const state = await reconcile(read());
+    if (!state.shared) return app.notify("Nothing is shared from this device.");
+    links(app, state);
+  });
+
+export const shareTrip = (app, trip) =>
+  opening(app, async () => {
+    const state = await reconcile(read());
+    const items = publicItems(trip);
+    const other = state.shared && state.shared.trip !== trip.name;
+    app.modal(
+      "Share this trip",
+      `<p>Choose what a person with the link will see. Your trip name, places, booking references, notes and source files stay private.</p>
+      ${
+        items.length
+          ? items
+              .map(
+                (
+                  item,
+                ) => `<label class="option"><input type="checkbox" name="item" value="${escape(item.id)}" ${item.booked ? "" : "checked"}>
+        <span><b>${escape(item.title)}</b><small>${[dayLabel(item.date), item.time, item.booked ? "Not yet confirmed" : ""].filter(Boolean).join(" · ")}</small></span></label>`,
+              )
+              .join("")
+          : "<p><b>Nothing here has a date yet.</b> Add dates to share this trip.</p>"
+      }
+      ${other ? `<p class="caution">You already share <b>${sharedName(state.shared)}</b>. People who have its links will see this trip instead.</p>` : ""}
+      <div class="buttons">${items.length ? `<button class="primary" type="submit" value="share">${!state.shared ? "Create link" : other ? "Replace shared trip" : "Update shared link"}</button>` : ""}
+      ${state.shared ? '<button type="submit" value="links">Show current links</button>' : ""}</div>`,
+      async (fields, submit) => {
+        if (submit.value === "links") return links(app, state);
+        const chosen = publicItems(trip, fields.getAll("item")).map(
+          ({ booked, ...item }) => item,
+        );
+        if (!chosen.length) throw Error("Choose at least one item to share.");
+        guard(app, state);
+        const held = { ...state, key: state.key || newKey() };
+        write(held);
+        let made;
+        try {
+          made = await share(held.key, chosen, state.shared?.url ?? null);
+        } catch (error) {
+          if (error.status !== 409) throw error;
+          await reconcile(read());
+          throw Error(
+            "What this key shares changed on another device. Close this and open it again.",
+          );
+        }
+        guard(app, held);
+        const next = { ...held, shared: { trip: trip.name, ...made } };
+        write(next);
+        links(app, next);
+      },
+    );
+  });

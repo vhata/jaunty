@@ -117,3 +117,97 @@ test("share chosen items of one trip, then stop", async ({ page, request }) => {
   expect((await request.get(url)).status()).toBe(404);
   expect((await request.get(feed)).status()).toBe(404);
 });
+
+test("a tab that fell behind cannot overwrite the backup", async ({
+  page,
+  context,
+  browser,
+}) => {
+  await lisbon(page);
+  await openBackup(page);
+  await click(page, "Create a backup");
+  const key = await page
+    .getByRole("dialog")
+    .getByLabel("Access key")
+    .inputValue();
+  await click(page, "I have saved it");
+  // A second tab in the same profile loads the log, then the first moves on.
+  const stale = await context.newPage();
+  await stale.goto("/");
+  await expect(stale.locator("article h3")).toContainText("1 plan");
+  await openBackup(stale);
+  await addPlan(page, "Fado night");
+  await openBackup(page);
+  await click(page, "Back up now");
+  await expect(page.locator("#notice")).toContainText("Backed up");
+  await click(stale, "Back up now");
+  await expect(stale.getByRole("alert")).toContainText("another tab");
+  await click(stale, "Delete backup…");
+  await click(stale, "Delete backup");
+  await expect(stale.getByRole("alert")).toContainText("another tab");
+
+  const other = await browser.newContext();
+  const fresh = await other.newPage();
+  await fresh.goto("/");
+  await click(fresh, "Open a backup");
+  await click(fresh, "I have an access key");
+  await fresh.getByLabel("Access key").fill(key);
+  await click(fresh, "Load backup");
+  await expect(fresh.locator("article h3")).toContainText("2 plans");
+  await other.close();
+});
+
+test("a device that opened the backup sees and guards links shared elsewhere", async ({
+  page,
+  browser,
+  request,
+}) => {
+  await lisbon(page);
+  await openBackup(page);
+  await click(page, "Create a backup");
+  const key = await page
+    .getByRole("dialog")
+    .getByLabel("Access key")
+    .inputValue();
+  await click(page, "I have saved it");
+  await page.getByRole("button", { name: "Share Lisbon weekend" }).click();
+  await click(page, "Create link");
+  const url = await page.getByLabel("Page").inputValue();
+  await click(page, "Done");
+
+  const context = await browser.newContext();
+  const second = await context.newPage();
+  await second.goto("/");
+  await click(second, "Open a backup");
+  await click(second, "I have an access key");
+  await second.getByLabel("Access key").fill(key);
+  await click(second, "Load backup");
+  await second.getByRole("button", { name: "Share Lisbon weekend" }).click();
+  const dialog = second.getByRole("dialog");
+  // No local record of the share, so it cannot be assumed to be this trip.
+  await expect(dialog.locator(".caution")).toContainText("another trip");
+  await expect(dialog.getByRole("button", { name: "Create link" })).toHaveCount(
+    0,
+  );
+  await click(second, "Show current links");
+  await expect(dialog.getByLabel("Page")).toHaveValue(url);
+  await click(second, "Done");
+
+  // Stop sharing from a device whose log has been cleared.
+  await second.getByRole("button", { name: "On this device" }).click();
+  await click(second, "Clear local history…");
+  await click(second, "Clear everything");
+  await second.getByRole("button", { name: "On this device" }).click();
+  await click(second, "Shared links");
+  await expect(dialog.getByLabel("Page")).toHaveValue(url);
+  await click(second, "Stop sharing");
+  await expect(second.locator("#notice")).toContainText("Sharing stopped");
+  expect((await request.get(url)).status()).toBe(404);
+
+  // The first device still remembers the link. It learns the truth on open.
+  await page.getByRole("button", { name: "Share Lisbon weekend" }).click();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Create link" }),
+  ).toBeVisible();
+  await context.close();
+});

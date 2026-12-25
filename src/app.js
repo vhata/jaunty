@@ -54,7 +54,7 @@ import { kinds, plan, manualPlan, importPlans, itinerary } from "./plans.js";
 import { parseImport } from "./import/index.js";
 import { statusCard, advanceStatus } from "./status.js";
 import "./status.css";
-import { backup, shareTrip, copy } from "./cloud.js";
+import { backup, shareTrip, sharedLinks, hasKey, copy } from "./cloud.js";
 import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
 import { sampleHistory, samplePlans } from "./sample.js";
@@ -133,13 +133,18 @@ function notify(message) {
   timer = setTimeout(() => (notice.textContent = ""), 4800);
 }
 
+// Another tab may have saved since this one loaded.
+function unchanged() {
+  if (
+    localStorage.getItem(storageKey) !== saved ||
+    localStorage.getItem(plansKey) !== savedPlans
+  )
+    throw Error("Your log changed in another tab. Reload before editing.");
+}
+
 function save(next, message, tab = "log", nextPlans = plans) {
   if (!demo) {
-    if (
-      localStorage.getItem(storageKey) !== saved ||
-      localStorage.getItem(plansKey) !== savedPlans
-    )
-      throw Error("Your log changed in another tab. Reload before editing.");
+    unchanged();
     const json = JSON.stringify(next);
     // Leave no empty key behind once the last plan is cleared.
     const plansJson = nextPlans.length ? JSON.stringify(nextPlans) : null;
@@ -184,6 +189,7 @@ const cloud = {
   notify: (message) => notify(message),
   close: () => dialog.close(),
   log: () => ({ history, plans }),
+  fresh: () => unchanged(),
   replace: (nextHistory, nextPlans, message) =>
     save(nextHistory, message, "log", nextPlans),
 };
@@ -586,7 +592,7 @@ function help() {
   <p>The sample runs separately and disappears when you exit. No accounts or passwords are needed.</p>
   <p>Export CSV saves your confirmed flights and trip names. It leaves out source records and decisions. Print your recap to share just the map, airports and counts.</p>
   <small>Airport names, coordinates and regions adapted from <a href="https://airportdata.dev/" rel="noreferrer">Airport Data JS by Aashish Vivekanand</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>).</small>
-  ${demo ? "" : `<button data-action="backup" type="button">${icon("cloud-upload")} Back up or move to another device</button>`}
+  ${demo ? "" : `<button data-action="backup" type="button">${icon("cloud-upload")} Back up or move to another device</button>${hasKey() ? `<button data-action="shared" type="button">${icon("share-2")} Shared links</button>` : ""}`}
   ${(history.length || plans.length) && !demo ? '<button data-action="clear" type="button">Clear local history…</button>' : ""}`,
   );
 }
@@ -607,6 +613,8 @@ document.addEventListener("click", (event) => {
       return edit();
     case "backup":
       return backup(cloud);
+    case "shared":
+      return sharedLinks(cloud);
     case "copy":
       return copy(button, notify);
     case "share":
