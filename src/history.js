@@ -134,6 +134,10 @@ export function importRecords(history, records) {
       )
     )
       entry.sources.push(source);
+    // One service may know the trip and another only the flight. Until
+    // the traveler decides, the first name offered fills an empty one.
+    if (entry.status === "pending" && !entry.flight.trip && original.trip)
+      entry.flight = { ...entry.flight, trip: original.trip };
   }
   return next;
 }

@@ -208,3 +208,28 @@ test("a CSV column named record cannot replace the row's own number", () => {
     /whole number/,
   );
 });
+
+test("an undecided booking takes its trip name from the first source that has one", () => {
+  const row = {
+    from: "LHR",
+    to: "LIS",
+    date: "2025-06-12",
+    time: "13:45",
+    number: "JT207",
+  };
+  const bare = flightRecords("a.csv", [row]);
+  const named = flightRecords("b.json", [{ ...row, trip: "Lisbon weekend" }]);
+  const other = flightRecords("c.json", [{ ...row, trip: "Work" }]);
+  let history = importRecords([], [...bare, ...named, ...other]);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].flight.trip, "Lisbon weekend");
+  assert.equal(history[0].original.trip, "");
+  // A decision or a correction is never overwritten by a later file.
+  const flown = importRecords([], bare).map((e) => ({ ...e, status: "flown" }));
+  assert.equal(importRecords(flown, named)[0].flight.trip, "");
+  const renamed = importRecords([], bare).map((e) => ({
+    ...e,
+    flight: { ...e.flight, trip: "Mine" },
+  }));
+  assert.equal(importRecords(renamed, named)[0].flight.trip, "Mine");
+});

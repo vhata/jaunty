@@ -46,7 +46,8 @@ import {
   rangeLabel,
   today,
 } from "./format.js";
-import { kinds, plan, manualPlan, itinerary } from "./plans.js";
+import { kinds, plan, manualPlan, importPlans, itinerary } from "./plans.js";
+import { parseImport } from "./import/index.js";
 import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
 import { sampleHistory, samplePlans } from "./sample.js";
@@ -171,17 +172,22 @@ function modal(title, body, onSubmit) {
 function actions() {
   return `<div class="buttons"><button class="primary" data-action="add">${icon("plus")} Add a flight</button>
   <button data-action="add-plan">${icon("calendar-plus")} Add a plan</button>
-  <button data-action="import">${icon("upload")} Import CSV</button></div>`;
+  <button data-action="import">${icon("upload")} Import trips</button></div>`;
 }
 
 function welcome() {
   return `<section class="hero">
   <div class="intro">
     <h1>Where have<br>you <em>flown?</em></h1>
-    <p>Map the flights you took, explore your reach and see your estimated carbon footprint.</p>
+    <p>Keep each trip in one place, map the flights you took and see your reach and estimated carbon footprint.</p>
     ${actions()}
   </div>
   <img class="art" src="/lisbon.svg" alt="An airliner over the rooftops of Lisbon and the Tagus at sunset">
+  </section>
+  <section class="switch">
+    ${icon("upload")}
+    <div><h2>Already keep a log elsewhere?</h2><p>Bring a Flighty export, a TripIt export or a plain CSV. Jaunty reads the file in this browser, asks which flights you took and leaves the original untouched.</p></div>
+    <button data-action="import">Choose a file ${icon("arrow-right")}</button>
   </section>
   <section class="diary">
     ${icon("earth")}
@@ -435,18 +441,29 @@ function review(group) {
   }
 }
 
-function addRecords(rows) {
+function addRecords(rows, planRows = []) {
   const next = importRecords(history, rows);
+  const nextPlans = planRows.length ? importPlans(plans, planRows) : plans;
   const added = next.slice(history.length);
-  const newSources = next.reduce(
-    (n, e, i) => n + e.sources.length - (history[i]?.sources.length || 0),
-    0,
-  );
+  const tally = (after, before) =>
+    after.reduce(
+      (n, e, i) => n + e.sources.length - (before[i]?.sources.length || 0),
+      0,
+    );
+  const newSources = tally(next, history);
+  const newPlans = tally(nextPlans, plans);
   save(
     next,
-    newSources
-      ? `${count(newSources, "source record")} added.`
+    newSources || newPlans
+      ? [
+          newSources ? count(newSources, "source record") : "",
+          newPlans ? count(newPlans, "plan") : "",
+        ]
+          .filter(Boolean)
+          .join(" and ") + " added."
       : "Already imported. Your choices are unchanged.",
+    "log",
+    nextPlans,
   );
   const group = reviewGroups(history).find((group) =>
     group.some((e) => added.includes(e) && e.status === "pending"),
@@ -456,22 +473,46 @@ function addRecords(rows) {
 
 function importFiles() {
   modal(
-    "Import bookings",
+    "Import trips",
     `
-    <p>Choose one or more CSV files. Review your bookings before they count as flights.</p>
-    <p>Include <b>from,to</b> airport codes. Optional columns are date (YYYY-MM-DD), time (HH:MM), number, trip and status.</p>
-    <label>CSV files<input required type="file" accept=".csv,text/csv" name="files" multiple></label>
+    <p>Choose one or more files. Jaunty reads them in this browser and asks which flights you took before any count.</p>
+    <ul class="formats"><li><b>Flighty</b> CSV export, as downloaded</li><li><b>TripIt</b> export made with TripWaffle's exporter, JSON or CSV</li><li><b>Any CSV</b> with <b>from,to</b> airport codes and optional date, time, number, trip and status columns</li></ul>
+    <label>Files<input required type="file" accept=".csv,.json,text/csv,application/json" name="files" multiple></label>
     <button class="primary" type="submit">Import for review</button>`,
     async (fields) => {
       const files = fields.getAll("files");
-      const rows = await Promise.all(
-        files.map(async (file) => parseFile(file.name, await file.text())),
+      const parsed = await Promise.all(
+        files.map(async (file) => ({
+          name: file.name,
+          ...parseImport(file.name, await file.text()),
+        })),
       );
       if (
-        dialog.open &&
-        dialog.querySelector("input[type=file]")?.files[0] === files[0]
+        !dialog.open ||
+        dialog.querySelector("input[type=file]")?.files[0] !== files[0]
       )
-        addRecords(rows.flat());
+        return;
+      const accept = () =>
+        addRecords(
+          parsed.flatMap((p) => p.records),
+          parsed.flatMap((p) => p.plans),
+        );
+      if (!parsed.some((p) => p.warnings.length)) return accept();
+      // Nothing is saved until the traveler has read what was left out.
+      modal(
+        "Check before importing",
+        `<p>Some items need a look. Nothing has been imported yet.</p>
+        ${parsed
+          .map(
+            (
+              p,
+            ) => `<div class="found"><b>${escape(p.name)}</b><small>${escape(p.format)} · ${count(p.records.length, "flight")} · ${count(p.plans.length, "plan")}</small>
+        ${p.warnings.length ? `<ul>${p.warnings.map((w) => `<li>${escape(w)}</li>`).join("")}</ul>` : ""}</div>`,
+          )
+          .join("")}
+        <div class="buttons"><button class="primary" type="submit">Import anyway</button><button type="button" data-action="close">Cancel</button></div>`,
+        accept,
+      );
     },
   );
 }

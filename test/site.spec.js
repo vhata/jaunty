@@ -18,8 +18,8 @@ async function capture(page, info, label) {
   ).toBe(true);
 }
 async function upload(page, paths) {
-  await click(page, "Import CSV");
-  await page.getByLabel("CSV files").setInputFiles(paths);
+  await click(page, "Import trips");
+  await page.getByLabel("Files").setInputFiles(paths);
   await click(page, "Import for review");
 }
 let errors;
@@ -445,4 +445,53 @@ test("an upcoming booking joins its trip before it counts as flown", async ({
   await click(page, "Overview");
   await expect(trip).toHaveCount(0);
   await expect(page.locator(".banner")).toContainText("1 route to review");
+});
+
+test("bring a Flighty log and a TripIt export, reading warnings first", async ({
+  page,
+}, info) => {
+  await page.clock.setFixedTime(new Date("2026-01-10T12:00:00"));
+  const both = ["examples/flighty.csv", "examples/tripit-export.json"];
+  await page.getByRole("button", { name: "Choose a file" }).click();
+  await page.getByLabel("Files").setInputFiles(both);
+  await capture(page, info, "import");
+  await click(page, "Import for review");
+  const dialog = page.getByRole("dialog");
+  // The two services describe one departure. The trip name comes from
+  // the file that has one.
+  await expect(dialog).toContainText("2 matching records");
+  await expect(dialog).not.toContainText("Ungrouped");
+  await dialog.getByRole("checkbox", { name: /JT207/ }).check();
+  await click(page, "Confirm 1 flight");
+  const trip = page.locator("article");
+  await expect(trip).toHaveCount(1);
+  await expect(trip.locator("h3")).toContainText("Lisbon weekend");
+  await expect(trip.locator("h3")).toContainText("1 flight · 2 plans");
+  await expect(trip).toContainText("Juniper House");
+  await expect(trip).toContainText("Coastal Express");
+  await capture(page, info, "imported");
+  await upload(page, both);
+  await expect(page.getByRole("status")).toContainText("Already imported");
+
+  const diverted = {
+    name: "diverted.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Date,Airline,Flight,From,To,Canceled,Diverted To,Gate Departure (Scheduled)\n" +
+        "2025-09-01,JT,300,LHR,JFK,false,BOS,2025-09-01T10:00\n",
+    ),
+  };
+  const before = await page.evaluate(() => localStorage.getItem("jaunty.v1"));
+  await upload(page, [diverted]);
+  await expect(dialog).toContainText("Check before importing");
+  await expect(dialog).toContainText("Flighty CSV · 1 flight · 0 plans");
+  await expect(dialog.locator(".found li")).toContainText("diverted");
+  // Nothing is stored until the warning is accepted.
+  expect(await page.evaluate(() => localStorage.getItem("jaunty.v1"))).toBe(
+    before,
+  );
+  await capture(page, info, "import-warnings");
+  await click(page, "Import anyway");
+  await expect(dialog).toContainText("Which flights did you take?");
+  await expect(page.getByRole("status")).toContainText("1 source record added");
 });

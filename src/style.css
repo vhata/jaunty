@@ -327,6 +327,68 @@ article h3 small {
   border-radius: 0;
   margin-top: 12px;
 }
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 26px 0 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px 36px;
+}
+.switch > .lucide {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.3;
+  color: var(--rust);
+}
+.switch p {
+  margin: 6px 0 0;
+  max-width: 600px;
+  font-size: 16px;
+}
+.switch button {
+  margin-left: auto;
+  flex: none;
+}
+@media (max-width: 740px) {
+  .switch {
+    display: grid;
+    gap: 12px;
+    padding: 18px;
+    margin-top: 18px;
+  }
+  .switch > .lucide {
+    display: none;
+  }
+  .switch button {
+    margin: 0;
+  }
+}
+.formats,
+.found ul {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.formats b {
+  color: var(--ink);
+}
+.found {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.found ul {
+  color: #8a4a12;
+}
 .trip h3 {
   display: block;
 }
