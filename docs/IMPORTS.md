@@ -20,3 +20,18 @@ Field evidence comes from a [published sample](https://www.reddit.com/r/flighty/
 and an [independent field inventory](https://github.com/SSARCandy/flighty-web-viewer/blob/main/README.md).
 Tests use fictional records. Keep the [Jaunty CSV format](DEVELOPMENT.md#csv)
 as a fallback if the provider changes its columns.
+
+## TripIt via TripWaffle
+
+If you already have `tripit-export.json` or `tripit-trips.csv` from the
+[TripWaffle TripIt exporter](https://tripwaffle.com/tripit-exporter/),
+use either file. Compare the [fictional JSON example](../examples/tripit-export.json).
+The reader expects trips with nested events in JSON or one event per CSV
+row. TripWaffle’s own account backup has no verified field list here.
+
+Trips marked as someone else’s travel are skipped with a warning. Check
+any omissions against the original itinerary. Air events need both airport
+codes. A train or car with an airport in its name stays a train or car.
+Plans include dates, local times, locations, references and notes where
+supplied. Check private details before sharing. The file reader ignores
+passenger lists, attachments and seat assignments.

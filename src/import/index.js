@@ -1,3 +1,4 @@
+import { tripFile } from "./trips.js";
 import Papa from "papaparse";
 import { flightRecords, parseFile } from "../history.js";
 
@@ -29,6 +30,16 @@ function flighty(row, record, warnings) {
 }
 
 export function parseImport(name, text) {
+  text = text.replace(/^\uFEFF/, "");
+  if (/^\s*[\[{]/.test(text) || /\.json$/i.test(name)) {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw Error(name + " is not valid JSON.");
+    }
+    return tripFile(name, data?.trips, data?._skipped);
+  }
   const warnings = [];
   const options = {
     header: true,
@@ -38,6 +49,21 @@ export function parseImport(name, text) {
   };
   const fields = Papa.parse(text, { ...options, preview: 1 }).meta.fields || [];
   const has = (...keys) => keys.every((k) => fields.includes(k));
+  if (
+    has("trip_name", "type", "title", "start", "location_start", "location_end")
+  ) {
+    const { data, errors, meta } = Papa.parse(text, options);
+    if (errors.length || meta.renamedHeaders)
+      throw Error(name + " needs consistent TripIt CSV columns.");
+    return tripFile(
+      name,
+      data.map((row) => ({
+        name: row.trip_name,
+        not_traveling: row.not_traveling,
+        events: [row],
+      })),
+    );
+  }
   if (
     !has("airline", "flight") &&
     !has("gate departure (scheduled)") &&
