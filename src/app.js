@@ -70,6 +70,11 @@ import {
   bring,
   shareFromAccount,
   accountLinks,
+  unlock,
+  choiceScreen,
+  lockedScreen,
+  choosePrivate,
+  showKey,
 } from "./account.js";
 import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
@@ -107,6 +112,9 @@ let providers = [];
 let saving = false;
 // Shown beside the name. Empty until the account's trips have been read.
 let stored = "";
+// What stands in for the trips: "choose" until an account has picked how
+// to keep them, "locked" until a private one is opened with its key.
+let gate = null;
 let view = "log";
 let selection = initialFilters();
 let timer;
@@ -185,7 +193,7 @@ function localLog() {
 function tools() {
   document.querySelector('[data-action="help"]').hidden = Boolean(account);
   who.innerHTML = account
-    ? `<button class="quiet" data-action="account">${icon("circle-user")} <span>${escape((account.user.name || "Account").split(" ")[0])}</span> <small>${saving ? "Saving…" : stored}</small></button>`
+    ? `<button class="quiet" data-action="account">${icon("circle-user")} <span>${escape((account.user.name || "Account").split(" ")[0])}</span> <small>${saving ? "Saving…" : gate === "locked" ? "Locked" : stored}</small></button>`
     : providers.length
       ? `<button data-action="signin">${icon("log-in")} Sign in</button>`
       : "";
@@ -201,7 +209,7 @@ async function save(next, message, tab = "log", nextPlans = plans) {
     saving = true;
     tools();
     try {
-      account.revision = await writeLog(account.user, account.revision, {
+      account.revision = await writeLog(account, {
         history: next,
         plans: nextPlans,
       });
@@ -278,8 +286,30 @@ const member = {
   notify: (message) => notify(message),
   close: () => dialog.close(),
   service: (id) => providers.find((p) => p.id === id)?.name || id,
+  mode: () => account.mode ?? null,
   state: () =>
-    demo ? "sample" : account.revision === undefined ? "unread" : "ready",
+    demo
+      ? "sample"
+      : account.revision === undefined
+        ? "unread"
+        : gate || "ready",
+  // The first save fixes how the account keeps its trips. It is made at
+  // once, with an empty log, so a reload cannot ask the question again.
+  async choose(mode, key) {
+    if (gate !== "choose") return;
+    const chosen = { ...account, mode, key, revision: 0 };
+    const revision = await writeLog(chosen, { history: [], plans: [] });
+    account = { ...chosen, revision };
+    gate = null;
+    stored = "Saved";
+    dialog.close();
+    render();
+    notify(
+      mode === "private"
+        ? "Your account is private. Keep the recovery key safe."
+        : "Your account is ready.",
+    );
+  },
   // The preview showed one guest log. Upload that one or nothing, and
   // remove from the browser only what was uploaded.
   async adopt(next, shown, remove) {
@@ -437,7 +467,7 @@ function log(summary, groups) {
     .map(
       (
         trip,
-      ) => `<article class="trip">${demo ? "" : `<button class="quiet square share" data-action="share" data-trip="${escape(trip.name)}" aria-label="Share ${escape(trip.name) || "ungrouped items"}">${icon("share-2")}</button>`}<h3><span>${escape(trip.name) || "Ungrouped"}${badge[trip.when] ? ` <b class="when ${trip.when}">${badge[trip.when]}</b>` : ""}</span> <small>${[rangeLabel(trip.start, trip.end), trip.flights ? count(trip.flights, "flight") : "", trip.plans ? count(trip.plans, "plan") : ""].filter(Boolean).join(" · ")}</small></h3>
+      ) => `<article class="trip">${demo || account?.mode === "private" ? "" : `<button class="quiet square share" data-action="share" data-trip="${escape(trip.name)}" aria-label="Share ${escape(trip.name) || "ungrouped items"}">${icon("share-2")}</button>`}<h3><span>${escape(trip.name) || "Ungrouped"}${badge[trip.when] ? ` <b class="when ${trip.when}">${badge[trip.when]}</b>` : ""}</span> <small>${[rangeLabel(trip.start, trip.end), trip.flights ? count(trip.flights, "flight") : "", trip.plans ? count(trip.plans, "plan") : ""].filter(Boolean).join(" · ")}</small></h3>
     ${trip.days.map((day) => `<h4>${dayLabel(day.date)}</h4>${day.items.map(item).join("")}`).join("")}</article>`,
     )
     .join("")}
@@ -468,6 +498,11 @@ function poster(summary) {
 }
 
 function render() {
+  if (account && gate && !demo) {
+    app.innerHTML =
+      gate === "choose" ? choiceScreen(icon) : lockedScreen(icon, account.user);
+    return tools();
+  }
   const groups = reviewGroups(history);
   const summary = recap(history);
   app.innerHTML =
@@ -771,6 +806,26 @@ function help() {
   );
 }
 
+// The recovery key opens what the server sent, here and nowhere else.
+app.addEventListener("submit", async (event) => {
+  const form = event.target.closest('[data-form="unlock"]');
+  if (!form || gate !== "locked") return;
+  event.preventDefault();
+  const button = form.querySelector("button");
+  button.disabled = true;
+  try {
+    const key = new FormData(form).get("key").trim().toLowerCase();
+    ({ history, plans } = await unlock(account.user, key, account.sealed));
+    account.key = key;
+    gate = null;
+    stored = "Saved";
+    render();
+  } catch (error) {
+    form.querySelector(".error").textContent = error.message;
+    button.disabled = false;
+  }
+});
+
 app.addEventListener("change", (event) => {
   const key = event.target.dataset.filter;
   if (!key) return;
@@ -800,6 +855,12 @@ function act(button) {
       return signIn(member, providers);
     case "account":
       return manage(member, account.user);
+    case "mode":
+      return button.dataset.mode === "private"
+        ? choosePrivate(member, account.user)
+        : member.choose("standard");
+    case "show-key":
+      return showKey(member, account.key);
     case "bring":
       if (member.state() !== "ready") return;
       return bring(member, account.user);
@@ -915,10 +976,14 @@ if (busy) {
   account = { user: opened.user };
   tools();
   try {
-    const { revision, ...log } = await readLog(opened.user);
-    account.revision = revision;
-    stored = "Saved";
-    ({ history, plans } = log);
+    const { mode, revision, sealed, ...log } = await readLog(opened.user);
+    account = { ...account, mode, revision, sealed };
+    if (mode === "private") gate = "locked";
+    else if (mode === null) gate = "choose";
+    else {
+      stored = "Saved";
+      ({ history, plans } = log);
+    }
     render();
   } catch (error) {
     app.textContent =

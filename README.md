@@ -8,9 +8,10 @@ and countries, an estimated carbon footprint and a recap worth sharing.
 Use it without an account and your log lives in your browser. Nothing
 leaves the device unless you make an encrypted backup or share a trip.
 Or sign in, on a site set up for [accounts](docs/ACCOUNTS.md), and keep
-your trips on Jaunty's server so they open on any device. Trips in an
-account are readable by the service, and the page says so before
-anything is uploaded.
+your trips on Jaunty's server so they open on any device. Each account
+chooses once how they are kept. Standard is readable by the service.
+Private is encrypted in your browser with a recovery key that only you
+hold, so the service stores your trips and cannot read them.
 
 ## What it does
 
@@ -24,7 +25,8 @@ anything is uploaded.
   can be confirmed in one list.
 - Maps your routes and counts airports, countries and continents, with a
   [CO₂ estimate](docs/FOOTPRINT.md) for each flight.
-- Keeps your trips in an account you sign in to, with your data
+- Keeps your trips in an account you sign in to, readable by the service
+  or encrypted with your own recovery key as you choose, with your data
   available to download and the account yours to delete.
 - Or, with no account, backs up your log encrypted with a key only you
   hold, so you can open it on another device.

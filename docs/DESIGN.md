@@ -159,9 +159,44 @@ server keeps the items and not the trip they came from, so after a
 reload the page warns that sharing will replace "another trip". Links
 made as a guest stay with their access key and are not adopted.
 
+## Standard or Private
+
+An account chooses once how its trips are kept, before anything is
+saved. The page shows only that choice, with two equal buttons and
+neither preselected, because either default would be the wrong one for
+somebody. The answer is saved at once with an empty log, so a reload
+cannot ask again, and it stays with the account. Changing it means
+deleting the account. A switch is not offered because recovery copies
+of a once-readable log would outlive it, and saying otherwise would be
+a promise the service cannot keep.
+
+Standard is the account described above. Private seals the log in the
+browser with a recovery key, the same way a guest backup is sealed, and
+the server stores text it cannot read. The key is made in the browser
+and shown once, and nothing is saved until it has been pasted back,
+since nobody can return a lost key. The server never receives it. Each
+save carries a separate write token derived from the key, so only a
+holder of the key can replace the sealed log.
+
+The key is held in memory and nowhere else. A reload or a new device
+shows a locked screen with one password field, which a password manager
+can fill. It never shows an empty log in place of a locked one. A wrong
+key changes nothing. From the locked screen the account can be signed
+out or deleted, the only way out for someone who has lost the key.
+Keeping the key in the browser would spare the retyping and is left as
+its own decision, because a remembered key cannot be revoked from
+another device.
+
+A private account shares no trip links for now. The page says what
+Private does not hide: who the account belongs to, when it saves and how
+much it stores. It also says that the protection depends on the site
+sending honest code, which holds against a leaked database and does not
+hold against a tampered site.
+
 Open questions: whether a guest's key backup can be opened straight into
-an account, and how a traveler who wants an account the service cannot
-read unlocks it on a new device.
+an account, whether a passkey can stand in for the recovery key on
+devices that support it, and whether a private account can share a trip
+with a separate consent step.
 
 ## Two footprints
 

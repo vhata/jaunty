@@ -1,5 +1,6 @@
 import { escape, count, dayLabel } from "./format.js";
 import { publicItems, copyField } from "./cloud.js";
+import { newKey, sealLog, openLog } from "./sync.js";
 
 const unreachable =
   "Jaunty could not reach its server. Check your connection and try again.";
@@ -15,13 +16,17 @@ const messages = {
 // Every request after the first names the account this tab opened. The
 // server refuses it once another tab has signed in as somebody else, so
 // one person's trips are never saved into another's account.
-async function request(path, { method = "GET", user, data, refusals } = {}) {
+async function request(
+  path,
+  { method = "GET", user, data, refusals, write } = {},
+) {
   let response;
   try {
     response = await fetch(path, {
       method,
       headers: {
         ...(user ? { "X-Jaunty-User": user.id } : {}),
+        ...(write ? { "X-Jaunty-Write": write } : {}),
         ...(data ? { "Content-Type": "application/json" } : {}),
       },
       body: data ? JSON.stringify(data) : undefined,
@@ -75,18 +80,117 @@ export async function current() {
   };
 }
 
+// An account keeps its trips one of two ways, chosen once. Standard is
+// readable by the service. Private is sealed in this browser with a
+// recovery key the server never receives, and arrives here still sealed.
+// An account that has not chosen has mode null and nothing saved.
 export async function readLog(user) {
-  const { revision, ...log } = await request("/api/log", { user });
-  return { revision, ...lists(log) };
+  const { mode, revision, ...log } = await request("/api/log", { user });
+  if (mode === "private") {
+    if (typeof log.ciphertext !== "string") lists({});
+    return { mode, revision, sealed: log.ciphertext };
+  }
+  // Readable trips are only ever accepted from, or sent to, an account
+  // that says it is Standard or has yet to choose. Anything else, such
+  // as an older server that states no mode, is refused.
+  if (mode !== "standard" && mode !== null) lists({});
+  return { mode, revision, ...lists(log) };
 }
 
-export async function writeLog(user, revision, log) {
+// A wrong key and a tab that changed accounts are both refused with 403.
+const privateRefusals = {
+  403: "Jaunty refused this save. The recovery key may not match this account, or this tab may belong to a different one. Reload the page before editing. Nothing was saved.",
+};
+
+// Sealing happens here so nothing readable is ever handed to a request
+// for a private account.
+export async function writeLog({ user, revision, mode, key }, log) {
+  if (mode !== "standard" && mode !== "private")
+    throw Error("Choose how Jaunty keeps your trips first. Nothing was saved.");
+  let data = { mode, revision, ...lists(log) };
+  let write;
+  if (mode === "private") {
+    const sealed = await sealLog(key, user.id, lists(log));
+    data = { mode, revision, ciphertext: sealed.ciphertext };
+    write = sealed.writeToken;
+  }
   const saved = await request("/api/log", {
     method: "PUT",
     user,
-    data: { revision, ...lists(log) },
+    data,
+    write,
+    refusals: write && privateRefusals,
   });
   return saved.revision;
+}
+
+export const unlock = (user, key, sealed) => openLog(key, user.id, sealed);
+
+// The two screens that stand in for the trips until an account has
+// chosen how to keep them, or until a private one is unlocked.
+export function choiceScreen(icon) {
+  return `<section class="gate">
+  <h1>How should Jaunty keep your trips?</h1>
+  <p>Choose once for this account. Trips already in this browser stay here until you add them, whichever you pick.</p>
+  <div class="modes">
+    <article><h2>${icon("cloud-upload")} Standard</h2>
+      <p>Sign in on any device and your trips are there.</p>
+      <ul><li>Jaunty's service can read your trips, including notes and booking references.</li><li>Nothing to remember beyond your sign-in.</li><li>You can share a trip as a page and a calendar feed.</li></ul>
+      <button data-action="mode" data-mode="standard">Use Standard</button></article>
+    <article><h2>${icon("lock-keyhole")} Private</h2>
+      <p>Your trips are encrypted in your browser before they are saved. Jaunty stores them and cannot read them.</p>
+      <ul><li>You enter a recovery key on each device, and again each time you reload.</li><li>Lose the key and the trips are gone. Nobody can reset it, and signing in again does not unlock them.</li><li>No shared trip links from a private account for now.</li></ul>
+      <button data-action="mode" data-mode="private">Use Private</button></article>
+  </div>
+  <p>Either way Jaunty knows who you are, when you save and how much you store. The choice stays with the account. To change it you delete the account and start again.</p>
+  <p>Private relies on this site sending your browser the code it claims to. It protects your trips from anyone reading Jaunty's database. It cannot protect them from a site that has been tampered with.</p>
+  </section>`;
+}
+
+const who = (user) =>
+  `<input class="aside" name="username" autocomplete="username" readonly tabindex="-1" aria-hidden="true" value="${escape(user.email || user.name || "Jaunty")}">`;
+
+export function lockedScreen(icon, user) {
+  return `<section class="gate">
+  <h1>${icon("lock-keyhole")} Your trips are locked</h1>
+  <p>This account is private. Enter your recovery key to unlock your trips in this browser. It is asked for again after each reload.</p>
+  <form data-form="unlock">${who(user)}
+    <label>Recovery key<input type="password" name="key" required autocomplete="current-password" spellcheck="false" autocapitalize="off"></label>
+    <button class="primary" type="submit">Unlock</button>
+    <p class="error" role="alert"></p>
+  </form>
+  <p>Lost the key? Jaunty cannot read these trips or recover the key. You can delete the account from the account page and start again.</p>
+  </section>`;
+}
+
+// Nothing is saved as private until the traveler has shown they kept
+// the key, since no one can give it back to them.
+export function choosePrivate(app, user) {
+  const key = newKey();
+  app.modal(
+    "Save your recovery key",
+    `<p>This key is the only way to unlock a private account. Keep it in a password manager. Jaunty never receives it and cannot show it to you again once you close this page.</p>
+    ${copyField("Recovery key", key)}
+    ${who(user)}
+    <label>Paste the key here to confirm you have saved it<input type="password" name="key" required autocomplete="new-password" spellcheck="false" autocapitalize="off"></label>
+    <div class="buttons"><button class="primary" type="submit">Keep my trips private</button><button type="button" data-action="close">Go back</button></div>`,
+    async (fields) => {
+      if (fields.get("key").trim().toLowerCase() !== key)
+        throw Error(
+          "That does not match the key above. Copy it and paste it here.",
+        );
+      await app.choose("private", key);
+    },
+  );
+}
+
+export function showKey(app, key) {
+  app.modal(
+    "Your recovery key",
+    `<p>Enter this key to unlock your trips on another device. Anyone who has it and can sign in as you can read them.</p>
+    ${copyField("Recovery key", key)}
+    <button class="primary" type="button" data-action="close">Done</button>`,
+  );
 }
 
 // Add what a browser holds to what an account holds. A booking both know
@@ -260,22 +364,33 @@ export function manage(app, user) {
   // trips could not be read. Neither may be downloaded as the account's
   // data, and nothing may be added or deleted from there.
   const state = app.state();
+  const mode = app.mode();
+  // A locked or undecided account can still be deleted, since a lost
+  // key leaves no other way out.
+  const removable = ["ready", "locked", "choose"].includes(state);
   app.modal(
     "Your account",
     `<p>Signed in as <b>${label(user)}</b>${user.name && user.email ? " · " + escape(user.email) : ""}${user.provider ? " with " + escape(app.service(user.provider)) : ""}.</p>
-    <p>Your flights, plans, decisions and source filenames are stored on Jaunty's server, where the service can read them, and each change is saved as you make it. After you sign out, this browser keeps nothing from your account.</p>
+    ${
+      mode === "private"
+        ? "<p><b>Private account.</b> Your flights, plans, decisions and source filenames are encrypted in this browser with your recovery key before each save. Jaunty stores them and cannot read them, and cannot recover the key. Sharing a trip is not available.</p>"
+        : mode === "standard"
+          ? "<p><b>Standard account.</b> Your flights, plans, decisions and source filenames are stored on Jaunty's server, where the service can read them, and each change is saved as you make it.</p>"
+          : state === "choose"
+            ? "<p>You have not yet chosen how Jaunty keeps your trips, and nothing is stored.</p>"
+            : ""
+    }
+    <p>After you sign out, this browser keeps nothing from your account${mode === "private" ? ", the recovery key included" : ""}.</p>
     ${state === "sample" ? '<p class="caution">Exit the sample to download your data, add trips from this browser or delete your account.</p>' : ""}
     ${state === "unread" ? '<p class="caution">Your trips could not be read, so there is nothing to download yet. Reload to try again.</p>' : ""}
+    ${state === "locked" ? '<p class="caution">Your trips are locked. Unlock them with your recovery key to download or add to them.</p>' : ""}
     ${held && state === "ready" ? `<p class="caution">This browser also holds ${size(local)} from before you signed in.</p><button type="button" data-action="bring">${app.icon("cloud-upload")} Add them to my account…</button>` : ""}
-    ${state === "ready" ? `<button type="button" data-action="shared">${app.icon("share-2")} Shared links</button>` : ""}
+    ${state === "ready" && mode === "standard" ? `<button type="button" data-action="shared">${app.icon("share-2")} Shared links</button>` : ""}
+    ${state === "ready" && mode === "private" ? `<button type="button" data-action="show-key">${app.icon("key-round")} Show recovery key</button>` : ""}
     <div class="buttons"><button type="submit" value="out">${app.icon("log-out")} Sign out</button>
     <button type="submit" value="everywhere">Sign out on every device</button></div>
-    ${
-      state === "ready"
-        ? `<div class="buttons"><button type="submit" value="download">${app.icon("download")} Download my data</button>
-    <button type="submit" value="delete">Delete account…</button></div>`
-        : ""
-    }
+    <div class="buttons">${state === "ready" ? `<button type="submit" value="download">${app.icon("download")} Download my data</button>` : ""}
+    ${removable ? '<button type="submit" value="delete">Delete account…</button>' : ""}</div>
     <small>Airport names, coordinates and regions adapted from <a href="https://airportdata.dev/" rel="noreferrer">Airport Data JS by Aashish Vivekanand</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>).</small>`,
     async (fields, submit) => {
       switch (submit.value) {

@@ -13,10 +13,18 @@ const providers = [
   { id: "google", name: "Google" },
   { id: "discord", name: "Discord" },
 ];
-const empty = () => ({ revision: 0, history: [], plans: [] });
+// An account that chose Standard and has saved nothing since, and one
+// that has not chosen yet.
+const empty = () => ({
+  mode: "standard",
+  revision: 1,
+  history: [],
+  plans: [],
+});
+const unset = () => ({ mode: null, revision: 0, history: [], plans: [] });
 
-async function server(page, user = null) {
-  const state = { user, log: empty(), saves: 0, deleted: false };
+async function server(page, user = null, log = empty()) {
+  const state = { user, log, saves: 0, deleted: false, write: null };
   const answer = (route, status, json = {}) => route.fulfill({ status, json });
   await page.route("**/api/session", (route) =>
     answer(route, 200, { user: state.user, providers }),
@@ -33,8 +41,20 @@ async function server(page, user = null) {
       if (route.request().method() === "GET")
         return answer(route, 200, state.log);
       const sent = route.request().postDataJSON();
+      const write = route.request().headers()["x-jaunty-write"];
+      // The mode is fixed by the first save, and a private log is only
+      // ever replaced by sealed text from someone holding its key.
+      if (state.log.mode && sent.mode !== state.log.mode)
+        return answer(route, 403);
+      if (sent.mode === "private") {
+        if ("history" in sent || "plans" in sent) return answer(route, 400);
+        if (typeof sent.ciphertext !== "string") return answer(route, 400);
+        if (!/^[a-f0-9]{64}$/.test(write || "")) return answer(route, 403);
+        if (state.write && state.write !== write) return answer(route, 403);
+      } else if (sent.mode !== "standard" || write) return answer(route, 400);
       if (sent.revision !== state.log.revision)
         return answer(route, 409, { revision: state.log.revision });
+      state.write = write || null;
       state.saves++;
       state.log = { ...sent, revision: sent.revision + 1 };
       return answer(route, 200, { revision: state.log.revision });
@@ -165,7 +185,7 @@ test("an account saves each change to the server and leaves nothing behind on si
 
   await addFlight(page);
   await expect(page.locator(".leg")).toHaveCount(1);
-  expect(state.log.revision).toBe(1);
+  expect(state.log.revision).toBe(2);
   expect(state.log.history).toHaveLength(1);
   expect(await stored(page)).toEqual([]);
   await capture(page, info, "account-log");
@@ -177,7 +197,7 @@ test("an account saves each change to the server and leaves nothing behind on si
   await page.getByLabel("Flight number").fill("JT207");
   await click(page, "Save changes");
   await expect(page.locator(".leg")).toContainText("JT207");
-  expect(state.log.revision).toBe(2);
+  expect(state.log.revision).toBe(3);
 
   await account.click();
   const dialog = page.getByRole("dialog");
@@ -212,6 +232,7 @@ test("trips from before sign-in move into the account only when asked", async ({
   // Sign in as someone whose account already holds another trip.
   state.user = alex;
   state.log = {
+    mode: "standard",
     revision: 4,
     plans: [],
     history: [
@@ -273,11 +294,11 @@ test("a change made elsewhere, a different account and a lost session all refuse
 }) => {
   const state = await server(page, alex);
   await addFlight(page);
-  expect(state.log.revision).toBe(1);
+  expect(state.log.revision).toBe(2);
   const error = page.getByRole("dialog").getByRole("alert");
 
   // Another device saved since this tab loaded.
-  state.log = { ...state.log, revision: 2 };
+  state.log = { ...state.log, revision: 3 };
   await addFlight(page, "Porto");
   await expect(error).toContainText("changed on another device");
   expect(refused(409)).toBe(1);
@@ -542,4 +563,231 @@ test("the header says Saved only when the account's trips are stored", async ({
   await expect(account).toBeVisible();
   await expect(account).not.toContainText("Saved");
   expect(refused(500)).toBe(1);
+});
+
+// The private option. The browser seals the log, so these tests read
+// what the stand-in server was sent and check none of it is readable.
+const heading = "How should Jaunty keep your trips?";
+const keyField = (page) => page.getByRole("dialog").getByLabel("Recovery key");
+async function goPrivate(page) {
+  await click(page, "Use Private");
+  const key = await keyField(page).inputValue();
+  await page.getByLabel(/Paste the key here/).fill(key);
+  await click(page, "Keep my trips private");
+  await expect(
+    page.getByRole("button", { name: "Try the sample" }),
+  ).toBeVisible();
+  return key;
+}
+
+test("a new account chooses how its trips are kept before anything else", async ({
+  page,
+}, info) => {
+  const state = await server(page, alex, unset());
+  await expect(page.locator("#app")).toContainText(heading);
+  // No trips screen and no preselected answer.
+  await expect(page.getByRole("button", { name: "Add a flight" })).toHaveCount(
+    0,
+  );
+  await expect(page.locator(".gate button.primary")).toHaveCount(0);
+  await expect(page.locator("#app")).toContainText("Jaunty's service can read");
+  await expect(page.locator("#app")).toContainText(
+    "Lose the key and the trips are gone",
+  );
+  await capture(page, info, "choice");
+  expect(state.saves).toBe(0);
+
+  // Undecided, the account can still be left or deleted.
+  await page.getByRole("button", { name: /Alex/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("not yet chosen");
+  await expect(
+    dialog.getByRole("button", { name: "Download my data" }),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Delete account…" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await click(page, "Use Standard");
+  await expect(
+    page.getByRole("button", { name: "Try the sample" }),
+  ).toBeVisible();
+  expect(state.log).toEqual({
+    mode: "standard",
+    revision: 1,
+    history: [],
+    plans: [],
+  });
+  // The answer is saved at once, so a reload does not ask again.
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Try the sample" }),
+  ).toBeVisible();
+  await expect(page.locator("#app")).not.toContainText(heading);
+  await addFlight(page);
+  expect(state.log.history).toHaveLength(1);
+});
+
+test("a private account saves only sealed text and locks again on reload", async ({
+  page,
+}, info) => {
+  const state = await server(page, alex, unset());
+  await click(page, "Use Private");
+  const dialog = page.getByRole("dialog");
+  const key = await keyField(page).inputValue();
+  expect(key).toMatch(/^[a-f0-9]{64}$/);
+  await capture(page, info, "recovery-key");
+
+  // Nothing is saved until the key has been pasted back.
+  await page.getByLabel(/Paste the key here/).fill(key.slice(1));
+  await click(page, "Keep my trips private");
+  await expect(dialog.getByRole("alert")).toContainText("does not match");
+  expect(state.saves).toBe(0);
+  await page.getByLabel(/Paste the key here/).fill(" " + key.toUpperCase());
+  await click(page, "Keep my trips private");
+  await expect(
+    page.getByRole("button", { name: "Try the sample" }),
+  ).toBeVisible();
+  expect(state.log.mode).toBe("private");
+  expect(state.log.revision).toBe(1);
+
+  await addFlight(page);
+  await expect(page.locator(".leg")).toHaveCount(1);
+  expect(state.log.revision).toBe(2);
+  expect(Object.keys(state.log).sort()).toEqual([
+    "ciphertext",
+    "mode",
+    "revision",
+  ]);
+  const sent = JSON.stringify(state.log) + state.write;
+  for (const readable of ["Lisbon", "LHR", "LIS", key])
+    expect(sent).not.toContain(readable);
+  // The key is held in memory only.
+  expect(await stored(page)).toEqual([]);
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  // A private account shares nothing.
+  await expect(page.getByRole("button", { name: /^Share / })).toHaveCount(0);
+
+  await page.getByRole("button", { name: /Alex/ }).click();
+  await expect(dialog).toContainText("Private account");
+  await expect(dialog).toContainText("cannot read them");
+  await expect(
+    dialog.getByRole("button", { name: "Shared links" }),
+  ).toHaveCount(0);
+  await capture(page, info, "private-account");
+  await click(page, "Show recovery key");
+  expect(await keyField(page).inputValue()).toBe(key);
+  await click(page, "Done");
+
+  // A reload, or a new device, starts locked. Never an empty log.
+  await page.reload();
+  await expect(page.locator("#app")).toContainText("Your trips are locked");
+  await expect(page.getByRole("button", { name: /Alex/ })).toContainText(
+    "Locked",
+  );
+  await expect(page.getByRole("button", { name: "Add a flight" })).toHaveCount(
+    0,
+  );
+  await expect(page.locator(".leg")).toHaveCount(0);
+  await capture(page, info, "locked");
+  const field = page.getByLabel("Recovery key");
+  await expect(field).toHaveAttribute("type", "password");
+  await field.fill("0".repeat(64));
+  await click(page, "Unlock");
+  await expect(page.locator("#app").getByRole("alert")).toContainText(
+    "Could not unlock",
+  );
+  await expect(page.locator(".leg")).toHaveCount(0);
+  await field.fill("not a key");
+  await click(page, "Unlock");
+  await expect(page.locator("#app").getByRole("alert")).toContainText(
+    "64-character",
+  );
+  await field.fill(key);
+  await click(page, "Unlock");
+  await expect(page.locator("article")).toContainText("Lisbon weekend");
+  await expect(page.getByRole("button", { name: /Alex/ })).toContainText(
+    "Saved",
+  );
+  expect(state.saves).toBe(2);
+
+  // A later change is sealed with the same write token.
+  const token = state.write;
+  await page.locator(".leg").click();
+  await page.getByLabel("Flight number").fill("JT207");
+  await click(page, "Save changes");
+  await expect(page.locator(".leg")).toContainText("JT207");
+  expect(state.log.revision).toBe(3);
+  expect(state.write).toBe(token);
+  expect(JSON.stringify(state.log)).not.toContain("JT207");
+});
+
+test("a locked account offers deletion for a lost key and nothing to download", async ({
+  page,
+}) => {
+  const state = await server(page, alex, unset());
+  await goPrivate(page);
+  await addFlight(page);
+  await expect(page.locator(".leg")).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator("#app")).toContainText("Your trips are locked");
+  await page.getByRole("button", { name: /Alex/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Your trips are locked");
+  for (const name of ["Download my data", "Show recovery key", /Add them/])
+    await expect(dialog.getByRole("button", { name })).toHaveCount(0);
+  await click(page, "Delete account…");
+  await click(page, "Delete account and trips");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(state.deleted).toBe(true);
+});
+
+test("guest trips added to a private account are sealed too, and a refused save says why", async ({
+  page,
+}) => {
+  const state = await server(page);
+  await addFlight(page);
+  state.user = alex;
+  state.log = unset();
+  await page.reload();
+  await goPrivate(page);
+  await page.getByRole("button", { name: /from before you signed in/ }).click();
+  await click(page, "Add to my account");
+  await expect(page.locator("article")).toContainText("Lisbon weekend");
+  expect(state.log.mode).toBe("private");
+  expect(JSON.stringify(state.log)).not.toContain("Lisbon");
+  expect(await stored(page)).toEqual([]);
+
+  // The server holds a different write token, as after a mix-up of keys.
+  state.write = "f".repeat(64);
+  await addFlight(page, "Porto");
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "recovery key may not match",
+  );
+  expect(refused(403)).toBe(1);
+  await expect(page.locator("article")).toHaveCount(1);
+});
+
+test("a log with no stated mode is refused and never answered with readable trips", async ({
+  page,
+}) => {
+  // An older server knows nothing of the choice.
+  const state = await server(page, alex, {
+    revision: 0,
+    history: [],
+    plans: [],
+  });
+  await expect(page.locator("#app")).toContainText("Could not open the trips");
+  await expect(page.getByRole("button", { name: "Add a flight" })).toHaveCount(
+    0,
+  );
+  await expect(page.locator("#app")).not.toContainText(heading);
+  // The account page does not claim that nothing has been chosen.
+  await page.getByRole("button", { name: /Alex/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("could not be read");
+  await expect(dialog).not.toContainText("not yet chosen");
+  await expect(dialog).not.toContainText("Standard account");
+  expect(state.saves).toBe(0);
 });
