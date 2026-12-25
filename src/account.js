@@ -53,7 +53,9 @@ const lists = ({ history, plans }) => {
 export async function session() {
   try {
     return await current();
-  } catch {
+  } catch (error) {
+    // Refused for now is not the same as signed out.
+    if (error.status === 429) throw error;
     return { user: null, providers: [] };
   }
 }
@@ -134,8 +136,8 @@ export function signIn(app, providers) {
           `<a class="provider" href="/auth/${encodeURIComponent(p.id)}/start">Continue with ${escape(p.name)}</a>`,
       )
       .join("")}</div>
-    <p>Trips in an account are stored on Jaunty's server, where the service can read them. Jaunty asks the sign-in service only for your name and email address, never for your mail, contacts or anything else.</p>
-    <p>Signing in uploads nothing. Trips already in this browser stay here until you choose to add them to your account.</p>
+    <p>Trips in an account are stored on Jaunty's server, where the service can read them. The sign-in service tells Jaunty an account identifier and your name, and Google adds your email address. Jaunty never asks for your mail, contacts, servers or messages.</p>
+    <p>Signing in leaves the trips already in this browser where they are until you choose to add them to your account.</p>
     <button type="button" data-action="close">Not now</button>`,
   );
 }
@@ -166,7 +168,7 @@ export function manage(app, user) {
   const state = app.state();
   app.modal(
     "Your account",
-    `<p>Signed in as <b>${label(user)}</b>${user.name && user.email ? " · " + escape(user.email) : ""}${user.provider ? " with " + escape(user.provider) : ""}.</p>
+    `<p>Signed in as <b>${label(user)}</b>${user.name && user.email ? " · " + escape(user.email) : ""}${user.provider ? " with " + escape(app.service(user.provider)) : ""}.</p>
     <p>Your flights, plans, decisions and source filenames are stored on Jaunty's server, where the service can read them, and each change is saved as you make it. After you sign out, this browser keeps nothing from your account.</p>
     ${state === "sample" ? '<p class="caution">Exit the sample to download your data, add trips from this browser or delete your account.</p>' : ""}
     ${state === "unread" ? '<p class="caution">Your trips could not be read, so there is nothing to download yet. Reload to try again.</p>' : ""}

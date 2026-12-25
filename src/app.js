@@ -267,6 +267,7 @@ const member = {
       .map((trip) => trip.name)
       .filter(Boolean)
       .slice(0, 4),
+  service: (id) => providers.find((p) => p.id === id)?.name || id,
   state: () =>
     demo ? "sample" : account.revision === undefined ? "unread" : "ready",
   // The preview showed one guest log. Upload that one or nothing, and
@@ -873,9 +874,19 @@ document.querySelector('[data-action="help"]').disabled = false;
 const failed = new URLSearchParams(location.search).get("auth") === "failed";
 if (failed) window.history.replaceState(null, "", location.pathname);
 
-const opened = await session();
+let opened = { user: null, providers: [] };
+let busy = "";
+try {
+  opened = await session();
+} catch (error) {
+  busy = error.message;
+}
 providers = opened.providers;
-if (opened.user) {
+if (busy) {
+  // Showing a guest page here would tell a signed-in traveler that
+  // their trips are gone.
+  app.textContent = busy + " Then reload.";
+} else if (opened.user) {
   // An account never falls back to the guest log, which may be another
   // person's on a shared computer.
   account = { user: opened.user };

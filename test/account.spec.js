@@ -7,7 +7,7 @@ const alex = {
   id: "user-alex",
   name: "Alex Example",
   email: "alex@example.com",
-  provider: "Google",
+  provider: "google",
 };
 const providers = [
   { id: "google", name: "Google" },
@@ -129,7 +129,8 @@ test("a guest is told what signing in stores before choosing a service", async (
   await click(page, "Sign in");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("where the service can read them");
-  await expect(dialog).toContainText("Signing in uploads nothing");
+  await expect(dialog).toContainText("never asks for your mail");
+  await expect(dialog).toContainText("until you choose to add them");
   await expect(dialog.getByRole("link")).toHaveText([
     "Continue with Google",
     "Continue with Discord",
@@ -180,7 +181,9 @@ test("an account saves each change to the server and leaves nothing behind on si
 
   await account.click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Alex Example · alex@example.com");
+  await expect(dialog).toContainText(
+    "Alex Example · alex@example.com with Google.",
+  );
   await expect(dialog).toContainText("where the service can read them");
   await capture(page, info, "account");
   const download = page.waitForEvent("download");
@@ -491,4 +494,21 @@ test("a tab brought back while the server is unreachable keeps its view", async 
   await page.waitForTimeout(200);
   await expect(page.locator(".leg")).toHaveCount(1);
   errors = errors.filter((e) => !e.includes("ERR_FAILED"));
+});
+
+test("a refused session check shows neither a guest page nor anyone's trips", async ({
+  page,
+}) => {
+  const state = await server(page);
+  await addFlight(page);
+  await expect(page.locator(".leg")).toHaveCount(1);
+  state.user = alex;
+  await page.route("**/api/session", (route) =>
+    route.fulfill({ status: 429, json: {} }),
+  );
+  await page.reload();
+  await expect(page.locator("#app")).toContainText("Too many requests");
+  await expect(page.locator(".leg")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+  expect(refused(429)).toBe(1);
 });
