@@ -30,6 +30,9 @@ import {
   CloudUpload,
   CloudDownload,
   KeyRound,
+  CircleUser,
+  LogIn,
+  LogOut,
 } from "lucide";
 import {
   airports,
@@ -57,6 +60,15 @@ import "./status.css";
 import { eligibleFlights, bulkView, bindBulk, confirmFlights } from "./bulk.js";
 import "./bulk.css";
 import { backup, shareTrip, sharedLinks, hasKey, copy } from "./cloud.js";
+import {
+  session,
+  current,
+  readLog,
+  writeLog,
+  signIn,
+  manage,
+  bring,
+} from "./account.js";
 import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
 import { sampleHistory, samplePlans } from "./sample.js";
@@ -77,6 +89,7 @@ const samples = import.meta.glob(
 const app = document.querySelector("#app");
 const dialog = document.querySelector("dialog");
 const notice = document.querySelector("#notice");
+const who = document.querySelector("#who");
 const storageKey = "jaunty.v1";
 const plansKey = "jaunty.plans.v1";
 let saved;
@@ -84,6 +97,12 @@ let savedPlans;
 let history = [];
 let plans = [];
 let demo = null;
+// The signed-in traveler and the revision of their log this tab last saw.
+// A guest's log lives in this browser. An account's log lives on the
+// server and is only ever held in memory here.
+let account = null;
+let providers = [];
+let saving = false;
 let view = "log";
 let selection = initialFilters();
 let timer;
@@ -116,6 +135,9 @@ const icons = () =>
       CloudUpload,
       CloudDownload,
       KeyRound,
+      CircleUser,
+      LogIn,
+      LogOut,
     },
   });
 const icon = (name) => `<i data-lucide="${name}"></i>`;
@@ -144,8 +166,46 @@ function unchanged() {
     throw Error("Your log changed in another tab. Reload before editing.");
 }
 
-function save(next, message, tab = "log", nextPlans = plans) {
-  if (!demo) {
+// What this browser holds for a guest, read fresh each time.
+function localLog() {
+  try {
+    return {
+      history: JSON.parse(localStorage.getItem(storageKey) ?? "[]"),
+      plans: JSON.parse(localStorage.getItem(plansKey) ?? "[]"),
+    };
+  } catch {
+    return { history: [], plans: [] };
+  }
+}
+
+function tools() {
+  document.querySelector('[data-action="help"]').hidden = Boolean(account);
+  who.innerHTML = account
+    ? `<button class="quiet" data-action="account">${icon("circle-user")} <span>${escape((account.user.name || "Account").split(" ")[0])}</span> <small>${saving ? "Saving…" : "Saved"}</small></button>`
+    : providers.length
+      ? `<button data-action="signin">${icon("log-in")} Sign in</button>`
+      : "";
+  icons();
+}
+
+async function save(next, message, tab = "log", nextPlans = plans) {
+  if (demo) {
+    // A sample is never stored anywhere.
+  } else if (account) {
+    if (saving)
+      throw Error("Still saving your last change. Try again in a moment.");
+    saving = true;
+    tools();
+    try {
+      account.revision = await writeLog(account.user, account.revision, {
+        history: next,
+        plans: nextPlans,
+      });
+    } finally {
+      saving = false;
+      tools();
+    }
+  } else {
     unchanged();
     const json = JSON.stringify(next);
     // Leave no empty key behind once the last plan is cleared.
@@ -196,6 +256,67 @@ const cloud = {
     save(nextHistory, message, "log", nextPlans),
 };
 
+// What the sign-in and account dialogs may do to the page.
+const member = {
+  modal: (...args) => modal(...args),
+  icon: (name) => icon(name),
+  log: () => ({ history, plans }),
+  local: () => localLog(),
+  trips: (log) =>
+    itinerary(log.history, log.plans, today())
+      .map((trip) => trip.name)
+      .filter(Boolean)
+      .slice(0, 4),
+  state: () =>
+    demo ? "sample" : account.revision === undefined ? "unread" : "ready",
+  // The preview showed one guest log. Upload that one or nothing, and
+  // remove from the browser only what was uploaded.
+  async adopt(next, shown, remove) {
+    const same = () => JSON.stringify(localLog()) === JSON.stringify(shown);
+    if (member.state() !== "ready")
+      throw Error("Exit the sample before adding trips to your account.");
+    if (!same())
+      throw Error(
+        "This browser's trips changed in another tab. Close this and open it again.",
+      );
+    await save(next.history, "Added to your account.", "log", next.plans);
+    if (!remove) return;
+    if (same()) {
+      localStorage.removeItem(storageKey);
+      localStorage.removeItem(plansKey);
+    } else
+      notify(
+        "Added to your account. This browser's trips changed in another tab meanwhile, so they were left here.",
+      );
+    render();
+  },
+  // Other tabs in this browser still show the account. Tell them.
+  leave() {
+    tabs?.postMessage("left");
+    location.replace("/");
+  },
+};
+
+// A tab learns that its account is gone from another tab at once, and
+// from the server when it is brought back to the front or restored from
+// history. A guest tab has nothing private to drop and is left alone.
+const tabs = window.BroadcastChannel
+  ? new BroadcastChannel("jaunty.account")
+  : null;
+if (tabs) tabs.onmessage = () => account && location.replace("/");
+async function recheck() {
+  if (!account || saving || document.visibilityState !== "visible") return;
+  let now;
+  try {
+    now = await current();
+  } catch {
+    return;
+  }
+  if (account && now.user?.id !== account.user.id) location.replace("/");
+}
+document.addEventListener("visibilitychange", recheck);
+window.addEventListener("pageshow", (event) => event.persisted && recheck());
+
 function modal(title, body, onSubmit) {
   dialog.innerHTML = `<div class="row"><h2 id="heading">${title}</h2><button class="quiet square" data-action="close" aria-label="Close">${icon("x")}</button></div>
   <form>${body}<p class="error" role="alert"></p></form>`;
@@ -224,7 +345,7 @@ function actions() {
 }
 
 function welcome() {
-  return `<section class="hero">
+  return `${waiting()}<section class="hero">
   <div class="intro">
     <h1>Where have<br>you <em>flown?</em></h1>
     <p>Keep each trip in one place, map the flights you took and see your reach and estimated carbon footprint.</p>
@@ -235,7 +356,7 @@ function welcome() {
   <section class="switch">
     ${icon("upload")}
     <div><h2>Already keep a log elsewhere?</h2><p>Bring a Flighty export, a TripIt export or a plain CSV. Jaunty reads the file in this browser, asks which flights you took and leaves the original untouched.</p></div>
-    <div class="buttons"><button data-action="import">Choose a file ${icon("arrow-right")}</button><button class="quiet" data-action="backup">${icon("key-round")} Open a backup</button></div>
+    <div class="buttons"><button data-action="import">Choose a file ${icon("arrow-right")}</button>${account ? "" : `<button class="quiet" data-action="backup">${icon("key-round")} Open a backup</button>`}</div>
   </section>
   <section class="diary">
     ${icon("earth")}
@@ -247,6 +368,15 @@ function welcome() {
     <div class="ticketCopy"><h2>A weekend in Lisbon</h2><p>A missed flight, a rebooking and a duplicate. Try sorting them out with sample records.</p></div>
     <button data-action="demo">Try the sample ${icon("arrow-right")}</button>
   </section>`;
+}
+
+// Trips a guest saved in this browser before signing in.
+function waiting() {
+  if (!account || demo) return "";
+  const local = localLog();
+  return local.history.length || local.plans.length
+    ? `<button class="banner" data-action="bring"><span>${icon("cloud-upload")} This browser holds trips from before you signed in</span> Add to my account ${icon("arrow-right")}</button>`
+    : "";
 }
 
 const planIcons = {
@@ -280,7 +410,7 @@ function log(summary, groups) {
   const trips = itinerary(history, plans, today());
   const together = eligibleFlights(history, today()).length;
   const badge = { now: "Now", upcoming: "Upcoming" };
-  return `${open.length ? `<button class="banner" data-action="review" data-id="${open[0][0].id}"><span>${icon("file-text")} ${count(open.length, "route")} to review</span> Review now ${icon("arrow-right")}</button>` : ""}
+  return `${waiting()}${open.length ? `<button class="banner" data-action="review" data-id="${open[0][0].id}"><span>${icon("file-text")} ${count(open.length, "route")} to review</span> Review now ${icon("arrow-right")}</button>` : ""}
   ${together > 1 ? `<button class="banner" data-action="bulk"><span>${icon("check")} ${count(together, "past flight")} can be confirmed together</span> Review together ${icon("arrow-right")}</button>` : ""}
   <section class="dashboard"><div><h2>Trips</h2>
   ${!trips.length ? "<p>Confirmed flights and your plans will appear here. Only flights you mark as flown count toward your recap.</p>" : ""}
@@ -288,7 +418,7 @@ function log(summary, groups) {
     .map(
       (
         trip,
-      ) => `<article class="trip">${demo ? "" : `<button class="quiet square share" data-action="share" data-trip="${escape(trip.name)}" aria-label="Share ${escape(trip.name) || "ungrouped items"}">${icon("share-2")}</button>`}<h3><span>${escape(trip.name) || "Ungrouped"}${badge[trip.when] ? ` <b class="when ${trip.when}">${badge[trip.when]}</b>` : ""}</span> <small>${[rangeLabel(trip.start, trip.end), trip.flights ? count(trip.flights, "flight") : "", trip.plans ? count(trip.plans, "plan") : ""].filter(Boolean).join(" · ")}</small></h3>
+      ) => `<article class="trip">${demo || account ? "" : `<button class="quiet square share" data-action="share" data-trip="${escape(trip.name)}" aria-label="Share ${escape(trip.name) || "ungrouped items"}">${icon("share-2")}</button>`}<h3><span>${escape(trip.name) || "Ungrouped"}${badge[trip.when] ? ` <b class="when ${trip.when}">${badge[trip.when]}</b>` : ""}</span> <small>${[rangeLabel(trip.start, trip.end), trip.flights ? count(trip.flights, "flight") : "", trip.plans ? count(trip.plans, "plan") : ""].filter(Boolean).join(" · ")}</small></h3>
     ${trip.days.map((day) => `<h4>${dayLabel(day.date)}</h4>${day.items.map(item).join("")}`).join("")}</article>`,
     )
     .join("")}
@@ -341,7 +471,7 @@ function render() {
   ${view === "log" ? log(summary, groups) : view === "records" ? records(groups) : view === "footprint" ? explore(summary, selection) : poster(summary)}
   `
       : welcome();
-  icons();
+  tools();
 }
 
 function edit(entry) {
@@ -366,7 +496,7 @@ function edit(entry) {
             e === entry ? { ...e, flight: flight(input) } : e,
           )
         : [...history, manual(input)];
-      save(next, entry ? "Flight updated." : "Flight added.");
+      return save(next, entry ? "Flight updated." : "Flight added.");
     },
   );
   for (const input of dialog.querySelectorAll('input[list="airports"]')) {
@@ -413,7 +543,12 @@ function editPlan(entry) {
       const next = entry
         ? plans.map((e) => (e === entry ? { ...e, plan: plan(input) } : e))
         : [...plans, manualPlan(input)];
-      save(history, entry ? "Plan updated." : "Plan added.", "log", next);
+      return save(
+        history,
+        entry ? "Plan updated." : "Plan added.",
+        "log",
+        next,
+      );
     },
   );
 }
@@ -421,7 +556,7 @@ function editPlan(entry) {
 // A plan that came from a file stays as removed evidence so a reimport
 // cannot bring it back. One entered by hand has nothing to keep.
 function removePlan(entry) {
-  save(
+  return save(
     history,
     "Plan removed.",
     "log",
@@ -504,7 +639,7 @@ function review(group) {
   }
 }
 
-function addRecords(rows, planRows = []) {
+async function addRecords(rows, planRows = []) {
   const next = importRecords(history, rows);
   const nextPlans = planRows.length ? importPlans(plans, planRows) : plans;
   const added = next.slice(history.length);
@@ -515,7 +650,7 @@ function addRecords(rows, planRows = []) {
     );
   const newSources = tally(next, history);
   const newPlans = tally(nextPlans, plans);
-  save(
+  await save(
     next,
     newSources || newPlans
       ? [
@@ -607,10 +742,11 @@ function help() {
   modal(
     "On this device",
     `<p>Jaunty saves your flights, plans, decisions and source filenames in this browser on this device. Anyone using this browser profile can see them. Clearing site data removes them.</p>
-  <p>Nothing leaves this device unless you make a backup, which is encrypted before it is sent, or share a trip, which sends only the items you choose.</p>
-  <p>The sample runs separately and disappears when you exit. No accounts or passwords are needed.</p>
+  <p>Nothing leaves this device unless you make a backup, which is encrypted before it is sent, share a trip, which sends only the items you choose, or sign in and add your trips to an account.</p>
+  <p>The sample runs separately and disappears when you exit. No account is needed.</p>
   <p>Export CSV saves your confirmed flights and trip names. It leaves out source records and decisions. Print your recap to share just the map, airports and counts.</p>
   <small>Airport names, coordinates and regions adapted from <a href="https://airportdata.dev/" rel="noreferrer">Airport Data JS by Aashish Vivekanand</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>).</small>
+  ${demo || !providers.length ? "" : `<button data-action="signin" type="button">${icon("log-in")} Sign in to open your trips anywhere</button>`}
   ${demo ? "" : `<button data-action="backup" type="button">${icon("cloud-upload")} Back up or move to another device</button>${hasKey() ? `<button data-action="shared" type="button">${icon("share-2")} Shared links</button>` : ""}`}
   ${(history.length || plans.length) && !demo ? '<button data-action="clear" type="button">Clear local history…</button>' : ""}`,
   );
@@ -623,13 +759,31 @@ app.addEventListener("change", (event) => {
   app.querySelector(".results").innerHTML = results(recap(history), selection);
 });
 
-document.addEventListener("click", (event) => {
+// Saving to an account can fail after the click has returned.
+document.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
+  try {
+    await act(button);
+  } catch (error) {
+    const slot = dialog.open && dialog.querySelector(".error");
+    if (slot) slot.textContent = error.message;
+    else notify(error.message);
+  }
+});
+
+function act(button) {
   const { action, id } = button.dataset;
   switch (action) {
     case "add":
       return edit();
+    case "signin":
+      return signIn(member, providers);
+    case "account":
+      return manage(member, account.user);
+    case "bring":
+      if (member.state() !== "ready") return;
+      return bring(member, account.user);
     case "backup":
       return backup(cloud);
     case "shared":
@@ -708,21 +862,45 @@ document.addEventListener("click", (event) => {
       render();
       app.querySelector("nav [aria-current]")?.focus({ preventScroll: true });
   }
-});
+}
 
 // The header is in the page before this module runs, and the airport
 // directory can hold the module back. A click in that gap had no
 // listener and was lost, so the button starts disabled.
 document.querySelector('[data-action="help"]').disabled = false;
 
-try {
-  saved = localStorage.getItem(storageKey);
-  history = JSON.parse(saved ?? "[]");
-  savedPlans = localStorage.getItem(plansKey);
-  plans = JSON.parse(savedPlans ?? "[]");
-  render();
-} catch (error) {
-  app.textContent =
-    "Could not open your local log. Check browser storage access and reload. No data has been changed.";
-  console.error(error);
+// Sign-in sends the traveler back here, with a mark if it did not finish.
+const failed = new URLSearchParams(location.search).get("auth") === "failed";
+if (failed) window.history.replaceState(null, "", location.pathname);
+
+const opened = await session();
+providers = opened.providers;
+if (opened.user) {
+  // An account never falls back to the guest log, which may be another
+  // person's on a shared computer.
+  account = { user: opened.user };
+  tools();
+  try {
+    const { revision, ...log } = await readLog(opened.user);
+    account.revision = revision;
+    ({ history, plans } = log);
+    render();
+  } catch (error) {
+    app.textContent =
+      "Could not open the trips in your account. Reload to try again. " +
+      error.message;
+  }
+} else {
+  try {
+    saved = localStorage.getItem(storageKey);
+    history = JSON.parse(saved ?? "[]");
+    savedPlans = localStorage.getItem(plansKey);
+    plans = JSON.parse(savedPlans ?? "[]");
+    render();
+  } catch (error) {
+    app.textContent =
+      "Could not open your local log. Check browser storage access and reload. No data has been changed.";
+    console.error(error);
+  }
 }
+if (failed) notify("Sign-in did not finish. Nothing has changed. Try again.");

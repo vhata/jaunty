@@ -5,8 +5,12 @@ flights you actually took. Bring what you have from Flighty or TripIt,
 confirm what you flew, and get a route map, your reach across airports
 and countries, an estimated carbon footprint and a recap worth sharing.
 
-Your log lives in your browser. Nothing leaves the device unless you make
-an encrypted backup or share a trip, and neither needs an account.
+Use it without an account and your log lives in your browser. Nothing
+leaves the device unless you make an encrypted backup or share a trip.
+Or sign in, on a site set up for [accounts](docs/ACCOUNTS.md), and keep
+your trips on Jaunty's server so they open on any device. Trips in an
+account are readable by the service, and the page says so before
+anything is uploaded.
 
 ## What it does
 
@@ -20,8 +24,10 @@ an encrypted backup or share a trip, and neither needs an account.
   can be confirmed in one list.
 - Maps your routes and counts airports, countries and continents, with a
   [CO₂ estimate](docs/FOOTPRINT.md) for each flight.
-- Backs up your log, encrypted with a key only you hold, so you can open
-  it on another device.
+- Keeps your trips in an account you sign in to, with your data
+  available to download and the account yours to delete.
+- Or, with no account, backs up your log encrypted with a key only you
+  hold, so you can open it on another device.
 - Shares one trip as a read-only page and a calendar feed that show only
   the items you choose, and that you can switch off.
 

@@ -1,0 +1,494 @@
+import { test, expect } from "@playwright/test";
+
+// These tests answer the account routes from inside the browser test, in
+// the shape agreed for the Worker. They prove what the page does with each
+// answer. The suites in worker/ prove the real routes.
+const alex = {
+  id: "user-alex",
+  name: "Alex Example",
+  email: "alex@example.com",
+  provider: "Google",
+};
+const providers = [
+  { id: "google", name: "Google" },
+  { id: "discord", name: "Discord" },
+];
+const empty = () => ({ revision: 0, history: [], plans: [] });
+
+async function server(page, user = null) {
+  const state = { user, log: empty(), saves: 0, deleted: false };
+  const answer = (route, status, json = {}) => route.fulfill({ status, json });
+  await page.route("**/api/session", (route) =>
+    answer(route, 200, { user: state.user, providers }),
+  );
+  const guarded = (handler) => (route) => {
+    const sent = route.request().headers()["x-jaunty-user"];
+    if (!state.user) return answer(route, 401);
+    if (sent !== state.user.id) return answer(route, 403);
+    return handler(route);
+  };
+  await page.route(
+    "**/api/log",
+    guarded((route) => {
+      if (route.request().method() === "GET")
+        return answer(route, 200, state.log);
+      const sent = route.request().postDataJSON();
+      if (sent.revision !== state.log.revision)
+        return answer(route, 409, { revision: state.log.revision });
+      state.saves++;
+      state.log = { ...sent, revision: sent.revision + 1 };
+      return answer(route, 200, { revision: state.log.revision });
+    }),
+  );
+  await page.route(
+    "**/auth/signout*",
+    guarded((route) => {
+      state.user = null;
+      return route.fulfill({ status: 204 });
+    }),
+  );
+  await page.route(
+    "**/api/account",
+    guarded((route) => {
+      state.user = null;
+      state.log = empty();
+      state.deleted = true;
+      return route.fulfill({ status: 204 });
+    }),
+  );
+  await page.goto("/");
+  return state;
+}
+
+const click = (page, name) =>
+  page.getByRole("button", { name, exact: true }).click();
+async function capture(page, info, label) {
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({
+    path: ".evidence/" + info.project.name + "-" + label + ".png",
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+}
+async function addFlight(page, trip = "Lisbon weekend") {
+  await click(page, "Add a flight");
+  await page.getByLabel("From", { exact: true }).fill("LHR");
+  await page.getByLabel("To", { exact: true }).fill("LIS");
+  await page.getByLabel("Departure date").fill("2025-06-12");
+  await page.getByLabel("Trip name").fill(trip);
+  await click(page, "Add as flown");
+}
+const stored = (page) =>
+  page.evaluate(() => Object.keys(localStorage).filter((k) => k !== "debug"));
+
+// A refused request is logged by the browser. Tests that expect one
+// take it out of the list that must end empty.
+let errors;
+const refused = (status) => {
+  const logged = errors.filter((e) => e.includes("status of " + status));
+  errors = errors.filter((e) => !logged.includes(e));
+  return logged.length;
+};
+test.beforeEach(({ page, baseURL }) => {
+  errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  page.on("request", (req) => {
+    if (!req.url().startsWith(baseURL + "/") && !req.url().startsWith("blob:"))
+      errors.push(req.url());
+  });
+});
+test.afterEach(() => expect(errors).toEqual([]));
+
+test("a site without the account service offers no sign-in", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Try the sample" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+  await page.getByRole("button", { name: "On this device" }).click();
+  await expect(page.getByRole("dialog")).not.toContainText("Sign in");
+});
+
+test("a guest is told what signing in stores before choosing a service", async ({
+  page,
+}, info) => {
+  const state = await server(page);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await page.locator(".art").evaluate((img) => img.decode());
+  await capture(page, info, "guest-home");
+  await addFlight(page);
+  await click(page, "Sign in");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("where the service can read them");
+  await expect(dialog).toContainText("Signing in uploads nothing");
+  await expect(dialog.getByRole("link")).toHaveText([
+    "Continue with Google",
+    "Continue with Discord",
+  ]);
+  await expect(
+    dialog.getByRole("link", { name: "Continue with Discord" }),
+  ).toHaveAttribute("href", "/auth/discord/start");
+  await capture(page, info, "sign-in");
+  await click(page, "Not now");
+  // The guest log stays in this browser and nothing was sent.
+  expect(state.saves).toBe(0);
+  expect(await stored(page)).toContain("jaunty.v1");
+  await page.getByRole("button", { name: "On this device" }).click();
+  await expect(
+    dialog.getByRole("button", { name: /Sign in to open your trips/ }),
+  ).toBeVisible();
+});
+
+test("an account saves each change to the server and leaves nothing behind on sign-out", async ({
+  page,
+}, info) => {
+  const state = await server(page, alex);
+  const account = page.getByRole("button", { name: /Alex/ });
+  await expect(account).toContainText("Saved");
+  await expect(
+    page.getByRole("button", { name: "On this device" }),
+  ).toBeHidden();
+  await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open a backup" })).toHaveCount(
+    0,
+  );
+
+  await addFlight(page);
+  await expect(page.locator(".leg")).toHaveCount(1);
+  expect(state.log.revision).toBe(1);
+  expect(state.log.history).toHaveLength(1);
+  expect(await stored(page)).toEqual([]);
+  await capture(page, info, "account-log");
+
+  // Another device sees the same trip.
+  await page.reload();
+  await expect(page.locator("article")).toContainText("Lisbon weekend");
+  await page.locator(".leg").click();
+  await page.getByLabel("Flight number").fill("JT207");
+  await click(page, "Save changes");
+  await expect(page.locator(".leg")).toContainText("JT207");
+  expect(state.log.revision).toBe(2);
+
+  await account.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Alex Example · alex@example.com");
+  await expect(dialog).toContainText("where the service can read them");
+  await capture(page, info, "account");
+  const download = page.waitForEvent("download");
+  await click(page, "Download my data");
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("jaunty-account.json");
+
+  await click(page, "Sign out");
+  await expect(
+    page.getByRole("button", { name: "Try the sample" }),
+  ).toBeVisible();
+  await expect(page.locator(".leg")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(await stored(page)).toEqual([]);
+  // The trip is still in the account.
+  expect(state.log.history).toHaveLength(1);
+});
+
+test("trips from before sign-in move into the account only when asked", async ({
+  page,
+}, info) => {
+  const state = await server(page);
+  await addFlight(page);
+  await expect(page.locator(".leg")).toHaveCount(1);
+
+  // Sign in as someone whose account already holds another trip.
+  state.user = alex;
+  state.log = {
+    revision: 4,
+    plans: [],
+    history: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        status: "flown",
+        sources: [],
+        original: { from: "SFO", to: "HNL", date: "2024-03-01", trip: "Oahu" },
+        flight: { from: "SFO", to: "HNL", date: "2024-03-01", trip: "Oahu" },
+      },
+    ],
+  };
+  await page.reload();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator("article")).toContainText("Oahu");
+  expect(state.saves).toBe(0);
+
+  await page.getByRole("button", { name: /from before you signed in/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("1 flight record and 0 plans");
+  await expect(dialog).toContainText("Lisbon weekend");
+  await expect(dialog).toContainText("Nothing there is removed");
+  await capture(page, info, "bring");
+
+  // Leaving them changes nothing anywhere.
+  await click(page, "Leave them here");
+  expect(state.saves).toBe(0);
+  expect(await stored(page)).toContain("jaunty.v1");
+
+  await page.getByRole("button", { name: /from before you signed in/ }).click();
+  await click(page, "Add to my account");
+  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator("#notice")).toContainText("Added to your account");
+  expect(state.log.revision).toBe(5);
+  expect(state.log.history.map((e) => e.flight.trip)).toEqual([
+    "Oahu",
+    "Lisbon weekend",
+  ]);
+  expect(await stored(page)).toEqual([]);
+  await expect(
+    page.getByRole("button", { name: /from before you signed in/ }),
+  ).toHaveCount(0);
+});
+
+test("a sample is never saved to an account", async ({ page }) => {
+  const state = await server(page, alex);
+  await click(page, "Try the sample");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: /JT207/ }).check();
+  await click(page, "Confirm 1 flight");
+  await expect(page.locator(".leg")).toHaveCount(1);
+  expect(state.saves).toBe(0);
+  await click(page, "Exit sample");
+  await expect(page.locator(".leg")).toHaveCount(0);
+});
+
+test("a change made elsewhere, a different account and a lost session all refuse the save", async ({
+  page,
+}) => {
+  const state = await server(page, alex);
+  await addFlight(page);
+  expect(state.log.revision).toBe(1);
+  const error = page.getByRole("dialog").getByRole("alert");
+
+  // Another device saved since this tab loaded.
+  state.log = { ...state.log, revision: 2 };
+  await addFlight(page, "Porto");
+  await expect(error).toContainText("changed on another device");
+  expect(refused(409)).toBe(1);
+  expect(state.saves).toBe(1);
+  await expect(page.locator(".leg")).toHaveCount(1);
+
+  // Another tab signed in as somebody else. The form is still open.
+  state.user = { ...alex, id: "user-sam" };
+  await click(page, "Add as flown");
+  await expect(error).toContainText("different account");
+  expect(refused(403)).toBe(1);
+
+  state.user = null;
+  await click(page, "Add as flown");
+  await expect(error).toContainText("signed out");
+  expect(refused(401)).toBe(1);
+  expect(state.saves).toBe(1);
+});
+
+test("deleting the account asks first and returns to a guest page", async ({
+  page,
+}) => {
+  const state = await server(page, alex);
+  await addFlight(page);
+  await page.getByRole("button", { name: /Alex/ }).click();
+  await click(page, "Delete account…");
+  await expect(page.getByRole("dialog")).toContainText("cannot be undone");
+  await click(page, "Keep my account");
+  expect(state.deleted).toBe(false);
+  await page.getByRole("button", { name: /Alex/ }).click();
+  await click(page, "Delete account…");
+  await click(page, "Delete account and trips");
+  await expect(
+    page.getByRole("button", { name: "Try the sample" }),
+  ).toBeVisible();
+  expect(state.deleted).toBe(true);
+});
+
+test("a sign-in that did not finish says so and tidies the address", async ({
+  page,
+}) => {
+  await server(page);
+  await page.goto("/?auth=failed");
+  await expect(page.locator("#notice")).toContainText("Sign-in did not finish");
+  expect(new URL(page.url()).search).toBe("");
+});
+
+test("an account whose trips cannot be read shows no guest log in their place", async ({
+  page,
+}) => {
+  const state = await server(page);
+  await addFlight(page);
+  state.user = alex;
+  await page.route("**/api/log", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await page.reload();
+  await expect(page.locator("#app")).toContainText(
+    "Could not open the trips in your account",
+  );
+  await expect(page.locator(".leg")).toHaveCount(0);
+  expect(refused(500)).toBe(1);
+});
+
+const oahu = {
+  id: "11111111-1111-4111-8111-111111111111",
+  status: "flown",
+  sources: [],
+  original: { from: "SFO", to: "HNL", date: "2024-03-01", trip: "Oahu" },
+  flight: { from: "SFO", to: "HNL", date: "2024-03-01", trip: "Oahu" },
+};
+
+test("inside a sample the account offers nothing that would move or remove real trips", async ({
+  page,
+}) => {
+  const state = await server(page);
+  await addFlight(page);
+  state.user = alex;
+  await page.reload();
+  await click(page, "Explore a sample log");
+  await expect(
+    page.getByRole("button", { name: /from before you signed in/ }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: /Alex/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Exit the sample");
+  for (const name of [/Add them/, "Download my data", "Delete account…"])
+    await expect(dialog.getByRole("button", { name })).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Sign out", exact: true }),
+  ).toBeVisible();
+  expect(state.saves).toBe(0);
+  expect(await stored(page)).toContain("jaunty.v1");
+});
+
+test("guest trips that change while the account saves stay in the browser", async ({
+  page,
+}) => {
+  const state = await server(page);
+  await addFlight(page);
+  state.user = alex;
+  await page.reload();
+  // Hold the save, as a slow connection would.
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route("**/api/log", async (route) => {
+    if (route.request().method() === "PUT") await held;
+    await route.fallback();
+  });
+  await page.getByRole("button", { name: /from before you signed in/ }).click();
+  await click(page, "Add to my account");
+  // Another tab adds a flight to the guest log meanwhile.
+  const changed = await page.evaluate((extra) => {
+    const next = [...JSON.parse(localStorage.getItem("jaunty.v1")), extra];
+    localStorage.setItem("jaunty.v1", JSON.stringify(next));
+    return next.length;
+  }, oahu);
+  release();
+  await expect(page.locator("#notice")).toContainText("were left here");
+  expect(state.log.history).toHaveLength(1);
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem("jaunty.v1")).length,
+    ),
+  ).toBe(changed);
+  // The offer remains, now for the changed log.
+  await expect(
+    page.getByRole("button", { name: /from before you signed in/ }),
+  ).toBeVisible();
+});
+
+test("an account that could not be read offers sign-out and nothing to download", async ({
+  page,
+}) => {
+  const state = await server(page, alex);
+  await page.route("**/api/log", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await page.reload();
+  await expect(page.locator("#app")).toContainText("Could not open the trips");
+  await page.getByRole("button", { name: /Alex/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("could not be read");
+  await expect(
+    dialog.getByRole("button", { name: "Download my data" }),
+  ).toHaveCount(0);
+  await click(page, "Sign out");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(state.user).toBe(null);
+  expect(refused(500)).toBe(1);
+});
+
+test("signing out in one tab clears the trips shown in another", async ({
+  page,
+  context,
+}) => {
+  const state = await server(page, alex);
+  await addFlight(page);
+  await page.locator(".leg").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+
+  const other = await context.newPage();
+  await other.route("**/api/session", (route) =>
+    route.fulfill({ json: { user: state.user, providers } }),
+  );
+  await other.route("**/api/log", (route) =>
+    route.fulfill({ json: state.log }),
+  );
+  await other.route("**/auth/signout", (route) => {
+    state.user = null;
+    return route.fulfill({ status: 204 });
+  });
+  await other.goto("/");
+  await expect(other.locator(".leg")).toHaveCount(1);
+  await other.getByRole("button", { name: /Alex/ }).click();
+  await click(other, "Sign out");
+  await expect(other.getByRole("button", { name: "Sign in" })).toBeVisible();
+
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page.locator(".leg")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("a tab brought back after the session ended elsewhere drops its view", async ({
+  page,
+}) => {
+  const state = await server(page, alex);
+  await addFlight(page);
+  await expect(page.locator(".leg")).toHaveCount(1);
+  // Signed out on another device, which cannot tell this tab.
+  state.user = null;
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page.locator(".leg")).toHaveCount(0);
+});
+
+test("a tab brought back while the server is unreachable keeps its view", async ({
+  page,
+}) => {
+  await server(page, alex);
+  await addFlight(page);
+  await expect(page.locator(".leg")).toHaveCount(1);
+  let asked = 0;
+  await page.route("**/api/session", (route) => {
+    asked++;
+    return route.abort();
+  });
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect.poll(() => asked).toBe(1);
+  await page.waitForTimeout(200);
+  await expect(page.locator(".leg")).toHaveCount(1);
+  errors = errors.filter((e) => !e.includes("ERR_FAILED"));
+});

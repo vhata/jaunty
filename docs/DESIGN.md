@@ -50,9 +50,10 @@ counts immediately and stays separate from imported evidence. Review a
 matching booking before adding it to avoid counting a manual entry twice.
 The trip list, map, recap and export all use the same confirmed entries.
 
-Use browser storage for this prototype so reloads preserve decisions
-without requiring an account or sending travel records to a server.
-The sample lives in memory. Neither mode tests cross-device recovery.
+A guest's log uses browser storage, so reloads preserve decisions
+without an account and without sending travel records to a server.
+The sample lives in memory. An account, described below, is the choice
+that trades this privacy for opening the same trips anywhere.
 
 ## Where guessing goes wrong
 
@@ -100,7 +101,8 @@ to the review list alone.
 
 ## Leaving the device
 
-The log stays in the browser unless the traveler does one of two things.
+A guest's log stays in the browser unless the traveler does one of two
+things, or signs in and adds it to an account.
 A backup encrypts the whole log, evidence and decisions included, with an
 access key made on the device, and the server holds only the result. The
 key is shown once at creation and on request afterwards. There is no
@@ -114,6 +116,40 @@ references, notes and source files are left out, and a booking that is
 not yet confirmed starts unticked. One trip is shared at a time. Sharing
 another reuses the links and the dialog warns that their audience will
 see the new trip. Stopping removes the page and the calendar feed.
+
+## Accounts
+
+Most travelers expect to sign in and find their trips. An account stores
+the whole log on the server, where the service can read it, as TripIt
+does. That reverses the guest promise, so the page says it in the
+sign-in dialog and again on the account page, and nothing is uploaded by
+signing in. A sign-in service is asked for a name and an email address
+only, and two sign-ins with one email address are two accounts.
+
+An account's log is held in memory and never written to browser storage.
+Signing out or deleting the account sends the browser back to the guest
+page, and other tabs follow at once. A tab brought back to the front asks
+who is signed in and drops its view if the answer changed. A shared
+computer therefore shows the next person nothing, which a cached copy
+could not promise. The cost is that an account needs a connection, so
+offline access has to solve storage for accounts separately.
+
+Each change is saved before the page shows it. The server refuses a save
+based on an older revision, one from a tab that belongs to a different
+account and one with no session, and the form stays open with the reason.
+Nothing is retried on the traveler's behalf.
+
+Trips made as a guest are offered to the account, never taken. The offer
+shows what the browser holds and adds it to what the account holds. A
+booking both know keeps the account's decision and gains any source only
+the browser saw, and nothing in the account is removed. The browser's
+copy is removed afterwards only if it still matches what was shown. A
+sample is never saved, and from inside one the account page offers only
+sign-out.
+
+Open questions: whether a guest's key backup can be opened straight into
+an account, and how a traveler who wants an account the service cannot
+read unlocks it on a new device.
 
 ## Two footprints
 

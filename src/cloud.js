@@ -135,7 +135,7 @@ async function restore(app, entered) {
       if (live) await revoke(before.key, live.url);
       guard(app, before);
     }
-    app.replace(history, plans, "Backup loaded on this device.");
+    await app.replace(history, plans, "Backup loaded on this device.");
     write({ key, version, at: new Date().toISOString() });
     await reconcile(read()).catch(() => {});
   };

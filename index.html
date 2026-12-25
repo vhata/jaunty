@@ -12,10 +12,18 @@
       <a class="brand" href="./"
         ><img src="/mark.svg" width="40" height="40" alt="" />Jaunty</a
       >
-      <button class="quiet" data-action="help" disabled>
-        <i data-lucide="lock-keyhole"></i> On this device
-        <i data-lucide="circle-help"></i>
-      </button>
+      <div class="tools">
+        <span id="who"></span>
+        <button
+          class="quiet"
+          data-action="help"
+          aria-label="On this device"
+          disabled
+        >
+          <i data-lucide="lock-keyhole"></i> <span>On this device</span>
+          <i data-lucide="circle-help"></i>
+        </button>
+      </div>
     </header>
     <div id="notice" role="status"></div>
     <main id="app"></main>

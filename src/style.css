@@ -802,3 +802,57 @@ input[list="airports"] {
     break-inside: avoid;
   }
 }
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+#who button {
+  min-height: 40px;
+  padding: 0 14px;
+}
+#who button.quiet {
+  padding: 0 4px;
+  color: var(--ink);
+}
+#who small {
+  color: var(--muted);
+  font-weight: 500;
+}
+[hidden] {
+  display: none !important;
+}
+.providers {
+  display: grid;
+  gap: 10px;
+}
+.provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 10px;
+  color: white;
+  background: var(--ink);
+  font-weight: 680;
+  font-size: 15px;
+  text-decoration: none;
+}
+.provider:hover {
+  background: #245669;
+}
+@media (max-width: 740px) {
+  .tools {
+    gap: 8px;
+  }
+  #who button {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  /* Beside a sign-in button the help button keeps only its icons. */
+  #who:not(:empty) + button span {
+    display: none;
+  }
+}
