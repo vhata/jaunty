@@ -53,23 +53,41 @@ function guard(app, shown) {
     );
 }
 
+// A request takes time, and storage may have moved on when it returns.
+// Apply only what the request settled to whatever is stored now, and only
+// while the same key is in use. The key is never removed here. It may be
+// the one handle on a link or a backup that another tab is creating.
+function merge(key, change) {
+  const now = read();
+  if (now.key !== key)
+    throw Error(
+      "The access key on this device changed in another tab. Close this and open it again.",
+    );
+  const next = change(now);
+  write(next);
+  return next;
+}
+
 // The server is the authority on what is shared. A device that opened a
 // backup, or a tab that fell behind, learns of live links here.
 async function reconcile(state) {
   if (!state.key) return state;
   const live = await currentShare(state.key);
-  // The answer took time. Write only if nothing moved meanwhile.
-  if (JSON.stringify(read()) !== JSON.stringify(state))
-    throw Error(
-      "Backup or sharing changed in another tab. Close this and open it again.",
-    );
-  const { shared, ...rest } = state;
+  const now = read();
+  // Another tab changed the key or recorded a share while this waited.
+  // Its record is newer than the answer, so leave it.
+  if (
+    now.key !== state.key ||
+    JSON.stringify(now.shared) !== JSON.stringify(state.shared)
+  )
+    return now;
+  const { shared, ...rest } = now;
   const next = !live
     ? rest
     : shared?.url === live.url
-      ? state
+      ? now
       : { ...rest, shared: { trip: null, ...live } };
-  if (next !== state) write(next);
+  if (next !== now) write(next);
   return next;
 }
 const sharedName = (shared) =>
@@ -106,7 +124,17 @@ async function restore(app, entered) {
     before.key && before.key !== key ? await currentShare(before.key) : null;
   const apply = async () => {
     guard(app, before);
-    if (live) await revoke(before.key, live.url);
+    if (before.key && before.key !== key) {
+      // Look once more. A share begun since the dialog opened would
+      // otherwise be left live with no key here to stop it.
+      const current = await currentShare(before.key);
+      if ((current?.url ?? null) !== (live?.url ?? null))
+        throw Error(
+          "What this device shares changed. Close this and open it again.",
+        );
+      if (live) await revoke(before.key, live.url);
+      guard(app, before);
+    }
     app.replace(history, plans, "Backup loaded on this device.");
     write({ key, version, at: new Date().toISOString() });
     await reconcile(read()).catch(() => {});
@@ -156,8 +184,11 @@ export function backup(app) {
           if (error.status === 409 && state.key) return restore(app, key);
           throw error;
         }
-        guard(app, held);
-        write({ ...held, version, at: new Date().toISOString() });
+        merge(key, (now) => ({
+          ...now,
+          version,
+          at: new Date().toISOString(),
+        }));
         showKey(
           app,
           key,
@@ -178,7 +209,11 @@ export function backup(app) {
         case "save": {
           guard(app, state);
           const next = await save(key, app.log(), version);
-          write({ ...read(), version: next, at: new Date().toISOString() });
+          merge(key, (now) => ({
+            ...now,
+            version: next,
+            at: new Date().toISOString(),
+          }));
           app.close();
           return app.notify("Backed up.");
         }
@@ -196,10 +231,9 @@ export function backup(app) {
               guard(app, state);
               // Learn first whether this key still controls shared links.
               // If that cannot be known, delete nothing and keep the key.
-              const known = await reconcile(state);
+              await reconcile(state);
               await erase(key, version);
-              const { at, version: gone, ...rest } = known;
-              write(rest.shared ? rest : {});
+              merge(key, ({ at, version: gone, ...rest }) => rest);
               app.close();
               app.notify("Backup deleted.");
             },
@@ -268,8 +302,11 @@ function links(app, state) {
           "These links were replaced on another device. Close this and open it again.",
         );
       }
-      const { shared, ...rest } = read();
-      write(rest.at ? rest : {});
+      // Forget only the links that were stopped, not newer ones.
+      merge(state.key, (now) => {
+        const { shared, ...rest } = now;
+        return shared?.url === state.shared.url ? rest : now;
+      });
       app.close();
       app.notify("Sharing stopped. The old links no longer work.");
     },
@@ -326,10 +363,13 @@ export const shareTrip = (app, trip) =>
             "What this key shares changed on another device. Close this and open it again.",
           );
         }
-        guard(app, held);
-        const next = { ...held, shared: { trip: trip.name, ...made } };
-        write(next);
-        links(app, next);
+        links(
+          app,
+          merge(held.key, (now) => ({
+            ...now,
+            shared: { trip: trip.name, ...made },
+          })),
+        );
       },
     );
   });

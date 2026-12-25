@@ -278,3 +278,45 @@ test("an unanswered share lookup stops a key switch and a delete", async ({
   await click(page, "Back up now");
   await expect(page.locator("#notice")).toContainText("Backed up");
 });
+
+test("a link made in another tab while a delete is in flight stays manageable", async ({
+  page,
+  context,
+  request,
+}) => {
+  await lisbon(page);
+  await openBackup(page);
+  await click(page, "Create a backup");
+  await click(page, "I have saved it");
+  const second = await context.newPage();
+  await second.goto("/");
+  // Hold the answer to the delete after the server has acted on it.
+  const reached = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await page.route("**/api/backup", async (route) => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    const response = await route.fetch();
+    reached.resolve();
+    await release.promise;
+    await route.fulfill({ response });
+  });
+  await openBackup(page);
+  await click(page, "Delete backup…");
+  await click(page, "Delete backup");
+  await reached.promise;
+  await second.getByRole("button", { name: "Share Lisbon weekend" }).click();
+  await click(second, "Create link");
+  const url = await second.getByRole("dialog").getByLabel("Page").inputValue();
+  await click(second, "Done");
+  release.resolve();
+  await expect(page.locator("#notice")).toContainText("Backup deleted");
+  expect((await request.get(url)).status()).toBe(200);
+  // Either tab can still find and stop the link.
+  await page.reload();
+  await page.getByRole("button", { name: "On this device" }).click();
+  await click(page, "Shared links");
+  await expect(page.getByRole("dialog").getByLabel("Page")).toHaveValue(url);
+  await click(page, "Stop sharing");
+  await expect(page.locator("#notice")).toContainText("Sharing stopped");
+  expect((await request.get(url)).status()).toBe(404);
+});
