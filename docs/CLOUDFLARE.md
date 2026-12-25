@@ -22,14 +22,16 @@ These checks need no Cloudflare login and publish nothing. For Playwright
 Chromium set `export PLAYWRIGHT_CHANNEL=chromium` before the browser tests.
 The Workers suite builds the site, applies migrations to a local D1 database
 under `.wrangler/smoke` and starts Wrangler on 127.0.0.1 port 8787. It checks
-the browser policy, export and print layout, encrypted sync, conflicting
-saves and link revocation with fictional data. Set `JAUNTY_WORKER_PORT`
+the browser policy, export and print layout, encrypted backups, account
+sessions, conflicting saves and link revocation with fictional data. Set `JAUNTY_WORKER_PORT`
 to an unused port for concurrent worktrees. The local-only `smoke`
 environment allows the suite's burst of requests. The default Worker
 keeps its limit of 60 API requests per minute per IP and location.
 
 For a manual trial run `npm run cloudflare` and open http://127.0.0.1:8787/.
 This applies migrations to a separate local database in `.wrangler/state`.
+This manual server supports guest backups and sharing. The fictional
+provider runs only in the separate Playwright harness.
 Stop it with Control-C before running the suite again. Vite alone serves
 the local flight log without the Worker API or Cloudflare response headers.
 
@@ -41,7 +43,12 @@ handles the API and shared links and returns 404 for anything else.
 
 ## What leaves the browser
 
-- Saving a backup uploads an encrypted copy of both flights and plans,
+- [Signing in](ACCOUNTS.md) creates an account with Google or Discord.
+  Saved account logs are readable by the service and include decisions,
+  original records, source labels, references and notes. A revision check
+  prevents a stale save from replacing another device’s changes. Account
+  deletion removes the live account, its log, sessions and shared links.
+- Saving a guest backup uploads an encrypted copy of both flights and plans,
   including decisions, source labels, references and notes. The limit is
   1.4 MB before encryption to fit [D1's row limit](https://developers.cloudflare.com/d1/platform/limits/)
   after encoding. Each access key controls one copy. Saving checks the
@@ -64,6 +71,8 @@ handles the API and shared links and returns 404 for anything else.
 
 ## Owner release commands
 
+For Google and Discord, follow the [account setup guide](ACCOUNTS.md)
+for provider registration, credentials and sign-in verification.
 Use a stable HTTPS hostname from the first public release. Browser storage
 is specific to the protocol, host and port. Moving from a preview address
 to a custom domain leaves local logs on the preview origin.
@@ -99,6 +108,10 @@ namespace 1471 is available for Jaunty in that account.
 
 ### 2. Create or select the D1 database
 
+Compare the top-level `database_id` in `wrangler.jsonc` with the ID of the
+intended database in the chosen account. If they match, keep the binding
+and skip creation. Stop if you cannot establish who owns the database.
+
 **Potentially billable.** Run this once only if the Jaunty database does
 not already exist. It creates the remote database without publishing a site.
 
@@ -106,12 +119,11 @@ not already exist. It creates the remote database without publishing a site.
 npx wrangler d1 create jaunty --no-update-config
 ```
 
-Copy the returned database UUID (or the existing Jaunty UUID from the list)
-into the top-level `d1_databases` entry in `wrangler.jsonc`, replacing the
-all-zero `database_id`. Leave the test binding under `env.smoke` unchanged.
+For a separate deployment set the top-level `database_id` to its database
+UUID in the release checkout. Leave the test binding under `env.smoke` unchanged.
 Keep the binding named `DB`. Never paste an API token or travel access key there.
 Wrangler's build check refuses deployment, including a dry run, while the
-placeholder is present. Local development works with the placeholder.
+all-zero placeholder is present. It cannot verify account ownership.
 Check that the dry run lists the intended D1 binding and rate limiter.
 
 ```sh
@@ -123,7 +135,8 @@ npx wrangler d1 migrations list DB --remote
 
 **Remote change, potentially billable.** Review pending SQL in
 `worker/migrations/`. The first migration creates the backups and itineraries
-tables. Confirm only after checking the database name.
+tables. The account migrations add identities, sessions, login attempts,
+users and versioned logs. Confirm only after checking the database name.
 
 ```sh
 npx wrangler d1 migrations apply DB --remote
