@@ -1,0 +1,24 @@
+.bulk-list {
+  display: grid;
+  gap: 8px;
+  max-height: clamp(150px, 41dvh, 480px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding: 8px;
+}
+.bulk-list .option {
+  padding: 12px;
+  font-size: 16px;
+}
+.bulk-list .option small {
+  display: block;
+}
+.bulk-all {
+  align-items: center;
+  font-size: 15px;
+  padding: 11px 12px;
+}
+.bulk-confirm:disabled {
+  cursor: default;
+}
