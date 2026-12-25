@@ -28,6 +28,10 @@ Flights and plans live in local storage for this browser profile and site addres
 including its port. Clearing browser data removes it. Export CSV saves
 confirmed flights and trip names only. Keep original files separately.
 
+Backup and sharing need the Worker, which `npm run dev` does not start.
+Follow [the Cloudflare guide](CLOUDFLARE.md) to run it locally, then use
+**On this device** and the share button on a trip.
+
 ## CSV
 
 Use UTF-8, commas, a header and one departure per row. Only `from` and

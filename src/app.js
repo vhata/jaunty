@@ -26,6 +26,10 @@ import {
   MapPin,
   CalendarPlus,
   Trash2,
+  Share2,
+  CloudUpload,
+  CloudDownload,
+  KeyRound,
 } from "lucide";
 import {
   airports,
@@ -50,6 +54,7 @@ import { kinds, plan, manualPlan, importPlans, itinerary } from "./plans.js";
 import { parseImport } from "./import/index.js";
 import { statusCard, advanceStatus } from "./status.js";
 import "./status.css";
+import { backup, shareTrip, copy } from "./cloud.js";
 import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
 import { sampleHistory, samplePlans } from "./sample.js";
@@ -105,6 +110,10 @@ const icons = () =>
       MapPin,
       CalendarPlus,
       Trash2,
+      Share2,
+      CloudUpload,
+      CloudDownload,
+      KeyRound,
     },
   });
 const icon = (name) => `<i data-lucide="${name}"></i>`;
@@ -168,6 +177,17 @@ function save(next, message, tab = "log", nextPlans = plans) {
   notify(message);
 }
 
+// What the backup and share dialogs may do to the page.
+const cloud = {
+  modal: (...args) => modal(...args),
+  icon: (name) => icon(name),
+  notify: (message) => notify(message),
+  close: () => dialog.close(),
+  log: () => ({ history, plans }),
+  replace: (nextHistory, nextPlans, message) =>
+    save(nextHistory, message, "log", nextPlans),
+};
+
 function modal(title, body, onSubmit) {
   dialog.innerHTML = `<div class="row"><h2 id="heading">${title}</h2><button class="quiet square" data-action="close" aria-label="Close">${icon("x")}</button></div>
   <form>${body}<p class="error" role="alert"></p></form>`;
@@ -207,7 +227,7 @@ function welcome() {
   <section class="switch">
     ${icon("upload")}
     <div><h2>Already keep a log elsewhere?</h2><p>Bring a Flighty export, a TripIt export or a plain CSV. Jaunty reads the file in this browser, asks which flights you took and leaves the original untouched.</p></div>
-    <button data-action="import">Choose a file ${icon("arrow-right")}</button>
+    <div class="buttons"><button data-action="import">Choose a file ${icon("arrow-right")}</button><button class="quiet" data-action="backup">${icon("key-round")} Open a backup</button></div>
   </section>
   <section class="diary">
     ${icon("earth")}
@@ -258,7 +278,7 @@ function log(summary, groups) {
     .map(
       (
         trip,
-      ) => `<article class="trip"><h3><span>${escape(trip.name) || "Ungrouped"}${badge[trip.when] ? ` <b class="when ${trip.when}">${badge[trip.when]}</b>` : ""}</span> <small>${[rangeLabel(trip.start, trip.end), trip.flights ? count(trip.flights, "flight") : "", trip.plans ? count(trip.plans, "plan") : ""].filter(Boolean).join(" · ")}</small></h3>
+      ) => `<article class="trip">${demo ? "" : `<button class="quiet square share" data-action="share" data-trip="${escape(trip.name)}" aria-label="Share ${escape(trip.name) || "ungrouped items"}">${icon("share-2")}</button>`}<h3><span>${escape(trip.name) || "Ungrouped"}${badge[trip.when] ? ` <b class="when ${trip.when}">${badge[trip.when]}</b>` : ""}</span> <small>${[rangeLabel(trip.start, trip.end), trip.flights ? count(trip.flights, "flight") : "", trip.plans ? count(trip.plans, "plan") : ""].filter(Boolean).join(" · ")}</small></h3>
     ${trip.days.map((day) => `<h4>${dayLabel(day.date)}</h4>${day.items.map(item).join("")}`).join("")}</article>`,
     )
     .join("")}
@@ -562,9 +582,11 @@ function help() {
   modal(
     "On this device",
     `<p>Jaunty saves your flights, plans, decisions and source filenames in this browser on this device. Anyone using this browser profile can see them. Clearing site data removes them.</p>
+  <p>Nothing leaves this device unless you make a backup, which is encrypted before it is sent, or share a trip, which sends only the items you choose.</p>
   <p>The sample runs separately and disappears when you exit. No accounts or passwords are needed.</p>
   <p>Export CSV saves your confirmed flights and trip names. It leaves out source records and decisions. Print your recap to share just the map, airports and counts.</p>
   <small>Airport names, coordinates and regions adapted from <a href="https://airportdata.dev/" rel="noreferrer">Airport Data JS by Aashish Vivekanand</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>).</small>
+  ${demo ? "" : `<button data-action="backup" type="button">${icon("cloud-upload")} Back up or move to another device</button>`}
   ${(history.length || plans.length) && !demo ? '<button data-action="clear" type="button">Clear local history…</button>' : ""}`,
   );
 }
@@ -583,6 +605,17 @@ document.addEventListener("click", (event) => {
   switch (action) {
     case "add":
       return edit();
+    case "backup":
+      return backup(cloud);
+    case "copy":
+      return copy(button, notify);
+    case "share":
+      return shareTrip(
+        cloud,
+        itinerary(history, plans, today()).find(
+          (trip) => trip.name === button.dataset.trip,
+        ),
+      );
     case "next-status":
       return advanceStatus(button);
     case "add-plan":

@@ -348,7 +348,7 @@ article h3 small {
   max-width: 600px;
   font-size: 16px;
 }
-.switch button {
+.switch .buttons {
   margin-left: auto;
   flex: none;
 }
@@ -362,7 +362,7 @@ article h3 small {
   .switch > .lucide {
     display: none;
   }
-  .switch button {
+  .switch .buttons {
     margin: 0;
   }
 }
@@ -388,6 +388,35 @@ article h3 small {
 }
 .found ul {
   color: #8a4a12;
+}
+.trip {
+  position: relative;
+}
+.share {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+}
+.trip h3 {
+  padding-right: 40px;
+}
+.copy {
+  display: flex;
+  gap: 8px;
+}
+.copy input {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 14px;
+}
+.copy button {
+  flex: none;
+  min-height: 46px;
+}
+.caution {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fcf0d1;
+  border: 1px solid #e7cd9b;
 }
 .trip h3 {
   display: block;

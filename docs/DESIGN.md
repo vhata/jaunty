@@ -72,8 +72,8 @@ can keep Flighty, TripIt or TripWaffle. File import and manual entry must
 work without an account elsewhere. Never request a travel service password.
 Verify official access, eligibility and scopes before offering any connection.
 
-Jaunty is a working name. Availability, cross-device storage, inbox access,
-itinerary planning and live tracking remain open. The question for a first
+Jaunty is a working name. Availability, inbox access and live tracking
+remain open. The question for a first
 usability session is whether someone can explain why exactly one flight
 appears and undo a mistaken choice without losing the source records.
 
@@ -97,6 +97,23 @@ booked, until its departure day has passed. An upcoming trip therefore
 reads complete without anyone claiming a flight they have yet to take.
 It counts nowhere until confirmed, and once the day is over it returns
 to the review list alone.
+
+## Leaving the device
+
+The log stays in the browser unless the traveler does one of two things.
+A backup encrypts the whole log, evidence and decisions included, with an
+access key made on the device, and the server holds only the result. The
+key is shown once at creation and on request afterwards. There is no
+account and no recovery, and the dialog says so. Backing up and loading
+are explicit. A second device that is behind is refused and offered the
+latest copy, and loading over a log that is not empty asks first.
+
+Sharing sends a separate list for one trip. The traveler ticks the items,
+and each carries a title, a date and a time. The trip name, places,
+references, notes and source files are left out, and a booking that is
+not yet confirmed starts unticked. One trip is shared at a time. Sharing
+another reuses the links and the dialog warns that their audience will
+see the new trip. Stopping removes the page and the calendar feed.
 
 ## Two footprints
 
