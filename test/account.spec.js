@@ -496,19 +496,50 @@ test("a tab brought back while the server is unreachable keeps its view", async 
   errors = errors.filter((e) => !e.includes("ERR_FAILED"));
 });
 
-test("a refused session check shows neither a guest page nor anyone's trips", async ({
+for (const [status, message] of [
+  [429, "too many requests"],
+  [503, "could not check whether you are signed in"],
+])
+  test(`a session check answered ${status} shows neither a guest page nor anyone's trips`, async ({
+    page,
+  }) => {
+    const state = await server(page);
+    await addFlight(page);
+    await expect(page.locator(".leg")).toHaveCount(1);
+    state.user = alex;
+    await page.route("**/api/session", (route) =>
+      route.fulfill({ status, json: {} }),
+    );
+    await page.reload();
+    await expect(page.locator("#app")).toContainText(message);
+    await expect(page.locator(".leg")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+    expect(refused(status)).toBe(1);
+  });
+
+test("the header says Saved only when the account's trips are stored", async ({
   page,
 }) => {
-  const state = await server(page);
+  const state = await server(page, alex);
+  const account = page.getByRole("button", { name: /Alex/ });
   await addFlight(page);
-  await expect(page.locator(".leg")).toHaveCount(1);
-  state.user = alex;
-  await page.route("**/api/session", (route) =>
-    route.fulfill({ status: 429, json: {} }),
+  await expect(account).toContainText("Saved");
+  state.log = { ...state.log, revision: 9 };
+  await addFlight(page, "Porto");
+  await expect(page.getByRole("dialog").getByRole("alert")).not.toBeEmpty();
+  await expect(account).toContainText("Not saved");
+  expect(refused(409)).toBe(1);
+  // Giving up the change leaves the page matching the server again.
+  await page.keyboard.press("Escape");
+  await expect(account).toContainText("Saved");
+  await expect(account).not.toContainText("Not saved");
+
+  await page.route("**/api/log", (route) =>
+    route.fulfill({ status: 500, json: {} }),
   );
   await page.reload();
-  await expect(page.locator("#app")).toContainText("Too many requests");
-  await expect(page.locator(".leg")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
-  expect(refused(429)).toBe(1);
+  await expect(page.locator("#app")).toContainText("Could not open the trips");
+  await expect(account).toBeVisible();
+  await expect(account).not.toContainText("Saved");
+  expect(refused(500)).toBe(1);
 });

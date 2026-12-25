@@ -42,7 +42,7 @@ async function request(path, { method = "GET", user, data, refusals } = {}) {
   if (response.status === 204) return null;
   // A static host answers any path with the page itself.
   if (!response.headers.get("Content-Type")?.includes("application/json"))
-    throw Error(unreachable);
+    throw Object.assign(Error(unreachable), { absent: true });
   return response.json();
 }
 
@@ -53,14 +53,15 @@ const lists = ({ history, plans }) => {
 };
 
 // Who is signed in and which sign-in services this site offers. A site
-// without the account service, or one that is unreachable, has guests only.
+// with no account service has guests only. A service that fails or
+// refuses is not the same as signed out, so that is an error.
 export async function session() {
   try {
     return await current();
   } catch (error) {
-    // Refused for now is not the same as signed out.
-    if (error.status === 429) throw error;
-    return { user: null, providers: [] };
+    if (error.absent || error.status === 404)
+      return { user: null, providers: [] };
+    throw error;
   }
 }
 

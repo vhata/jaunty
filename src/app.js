@@ -105,6 +105,8 @@ let demo = null;
 let account = null;
 let providers = [];
 let saving = false;
+// Shown beside the name. Empty until the account's trips have been read.
+let stored = "";
 let view = "log";
 let selection = initialFilters();
 let timer;
@@ -183,7 +185,7 @@ function localLog() {
 function tools() {
   document.querySelector('[data-action="help"]').hidden = Boolean(account);
   who.innerHTML = account
-    ? `<button class="quiet" data-action="account">${icon("circle-user")} <span>${escape((account.user.name || "Account").split(" ")[0])}</span> <small>${saving ? "Saving…" : "Saved"}</small></button>`
+    ? `<button class="quiet" data-action="account">${icon("circle-user")} <span>${escape((account.user.name || "Account").split(" ")[0])}</span> <small>${saving ? "Saving…" : stored}</small></button>`
     : providers.length
       ? `<button data-action="signin">${icon("log-in")} Sign in</button>`
       : "";
@@ -203,6 +205,10 @@ async function save(next, message, tab = "log", nextPlans = plans) {
         history: next,
         plans: nextPlans,
       });
+      stored = "Saved";
+    } catch (error) {
+      stored = "Not saved";
+      throw error;
     } finally {
       saving = false;
       tools();
@@ -301,6 +307,14 @@ const member = {
     location.replace("/");
   },
 };
+
+// A change that was refused is dropped when its form closes. What the
+// page shows then matches what the account holds.
+dialog.addEventListener("close", () => {
+  if (stored !== "Not saved") return;
+  stored = "Saved";
+  tools();
+});
 
 // A tab learns that its account is gone from another tab at once, and
 // from the server when it is brought back to the front or restored from
@@ -885,12 +899,16 @@ try {
   opened = await session();
 } catch (error) {
   busy = error.message;
+  opened.status = error.status;
 }
 providers = opened.providers;
 if (busy) {
   // Showing a guest page here would tell a signed-in traveler that
   // their trips are gone.
-  app.textContent = busy + " Then reload.";
+  app.textContent =
+    "Jaunty could not check whether you are signed in. " +
+    (opened.status === 429 ? "There were too many requests. " : "") +
+    "Wait a moment and reload. Nothing has changed.";
 } else if (opened.user) {
   // An account never falls back to the guest log, which may be another
   // person's on a shared computer.
@@ -899,6 +917,7 @@ if (busy) {
   try {
     const { revision, ...log } = await readLog(opened.user);
     account.revision = revision;
+    stored = "Saved";
     ({ history, plans } = log);
     render();
   } catch (error) {
