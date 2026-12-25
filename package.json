@@ -12,8 +12,9 @@
     "predev": "node scripts/airports.js",
     "prebuild": "node scripts/airports.js",
     "pretest": "node scripts/airports.js",
-    "cloudflare": "npm run build && wrangler dev --local --ip 127.0.0.1",
-    "test:cloudflare": "playwright test --config worker/playwright.config.js"
+    "cloudflare": "npm run build && npm run db:local && wrangler dev --local --ip 127.0.0.1",
+    "test:cloudflare": "playwright test --config worker/playwright.config.js",
+    "db:local": "wrangler d1 migrations apply DB --local"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

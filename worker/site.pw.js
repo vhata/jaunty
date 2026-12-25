@@ -30,6 +30,15 @@ test("Workers serves the built site with private, same-origin assets", async ({
     path: ".evidence/workers-sample.png",
     fullPage: true,
   });
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV", exact: true }).click();
+  expect((await download).suggestedFilename()).toBe("jaunty-flights.csv");
+  expect(await (await download).failure()).toBeNull();
+  await page.getByRole("button", { name: "Recap", exact: true }).click();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".poster")).toContainText("15 flights");
+  await expect(page.locator("header")).toBeHidden();
   expect(problems).toEqual([]);
   for (const path of [
     "/src/app.js",

@@ -12,7 +12,8 @@ export default defineConfig({
   },
   webServer: {
     cwd: import.meta.dirname + "/..",
-    command: "npm run cloudflare -- --port 8787",
+    command:
+      "npm run build && npm run db:local -- --persist-to .wrangler/smoke && wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/smoke",
     url: baseURL,
     env: { WRANGLER_SEND_METRICS: "false" },
     timeout: 60000,

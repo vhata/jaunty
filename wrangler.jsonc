@@ -3,4 +3,20 @@
   "name": "jaunty",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist" },
+  "main": "./worker/index.js",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "jaunty",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "worker/migrations",
+    },
+  ],
+  "ratelimits": [
+    {
+      "name": "LIMIT",
+      "namespace_id": "1471",
+      "simple": { "limit": 60, "period": 60 },
+    },
+  ],
 }

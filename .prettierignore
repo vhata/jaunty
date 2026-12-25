@@ -3,5 +3,4 @@ dist/
 .worktrees/
 package-lock.json
 src/airports.generated.js
-
 .wrangler/
