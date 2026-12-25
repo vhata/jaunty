@@ -82,7 +82,7 @@ async function api(token, path, method, data) {
 
 // A shared key can come from another person. Treat the decrypted document
 // like a fresh import, including display ids and original source ordinals.
-function snapshot({ history, plans }) {
+export function snapshot({ history, plans }) {
   const ids = new Set();
   function entries(list, field, parse, statuses) {
     if (!Array.isArray(list)) throw Error("Missing " + field + " list.");
