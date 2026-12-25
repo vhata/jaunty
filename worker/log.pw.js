@@ -9,7 +9,7 @@ test("a saved trip follows its owner across devices and stays separate on a shar
 }) => {
   expect(new URL(baseURL).hostname).toBe("127.0.0.1");
   const phone = await playwright.request.newContext({ baseURL });
-  const empty = { revision: 0, history: [], plans: [] };
+  const empty = { mode: null, revision: 0, history: [], plans: [] };
   const headers = (id) => ({ "X-Jaunty-User": id, Origin: baseURL });
   async function login(client, name) {
     await client.get("/auth/test/start?user=" + name);
@@ -38,6 +38,7 @@ test("a saved trip follows its owner across devices and stays separate on a shar
     expect(await read(request, alex)).toEqual(empty);
     expect(await login(phone, "alex")).toBe(alex);
     const trip = {
+      mode: "standard",
       revision: 0,
       history: [
         manual({ from: "LHR", to: "LIS", date: "2025-06-12", number: "JT207" }),
@@ -74,6 +75,56 @@ test("a saved trip follows its owner across devices and stays separate on a shar
     expect(sam).not.toBe(alex);
     expect((await save(request, trip)).status()).toBe(403);
     expect(await read(request, sam)).toEqual(empty);
+
+    // A private account sends an opaque envelope and a separate write
+    // credential. Neither an old client nor a locked session may replace it.
+    const privateHeaders = {
+      ...headers(sam),
+      "X-Jaunty-Write": "a".repeat(64),
+    };
+    const envelope = {
+      mode: "private",
+      revision: 0,
+      ciphertext: btoa("fictional envelope".repeat(4)),
+    };
+    const put = (data, headers) => request.put("/api/log", { headers, data });
+    const created = await put(envelope, privateHeaders);
+    expect(created.status()).toBe(200);
+    const current = { ...envelope, ...(await created.json()) };
+    expect(await read(request, sam)).toEqual(current);
+    expect((await put(current, headers(sam))).status()).toBe(403);
+    expect(
+      (
+        await put(current, {
+          ...headers(sam),
+          "X-Jaunty-Write": "b".repeat(64),
+        })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await put({ ...trip, revision: current.revision }, headers(sam))
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await put(
+          { ...current, ciphertext: "A".repeat(1900000) },
+          privateHeaders,
+        )
+      ).status(),
+    ).toBe(413);
+    const changed = {
+      ...current,
+      ciphertext: btoa("updated envelope".repeat(4)),
+    };
+    const changedResponse = await put(changed, privateHeaders);
+    expect(changedResponse.status()).toBe(200);
+    const last = await changedResponse.json();
+    const previous = await put(current, privateHeaders);
+    expect(previous.status()).toBe(409);
+    expect(await previous.json()).toEqual(last);
+    expect(await read(request, sam)).toEqual({ ...changed, ...last });
     expect(await read(phone, alex)).toEqual({ ...edited, ...revision });
     expect(
       (
