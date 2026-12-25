@@ -1,3 +1,4 @@
+import { newKey, sealLog } from "../src/sync.js";
 import { test, expect } from "@playwright/test";
 
 test("sessions revoke on one device or all devices, and account deletion revokes both links", async ({
@@ -17,6 +18,15 @@ test("sessions revoke on one device or all devices, and account deletion revokes
     return (await who(client)).id;
   };
   try {
+    const previous = await login(request);
+    expect(
+      (
+        await request.delete("/api/account", {
+          headers: { Origin: baseURL, "X-Jaunty-User": previous },
+          data: {},
+        })
+      ).status(),
+    ).toBe(204);
     const id = await login(request);
     expect(await login(second)).toBe(id);
     const headers = { "X-Jaunty-User": id, Origin: baseURL };
@@ -55,6 +65,11 @@ test("sessions revoke on one device or all devices, and account deletion revokes
 
     expect(await login(request)).toBe(id);
     expect(await login(second)).toBe(id);
+    const created = await request.put("/api/log", {
+      headers,
+      data: { mode: "standard", revision: 0, history: [], plans: [] },
+    });
+    expect(created.status()).toBe(200);
     const share = "/api/account/share";
     const current = (await (await request.get(share, { headers })).json())
       .token;
@@ -85,4 +100,61 @@ test("sessions revoke on one device or all devices, and account deletion revokes
   } finally {
     await second.dispose();
   }
+});
+
+test("a private or undecided account cannot publish a page or feed", async ({
+  request,
+  baseURL,
+}) => {
+  expect(new URL(baseURL).hostname).toBe("127.0.0.1");
+  async function login() {
+    await request.get("/auth/test/start?user=sam");
+    return (await (await request.get("/api/session")).json()).user.id;
+  }
+  const previous = await login();
+  expect(
+    (
+      await request.delete("/api/account", {
+        headers: { Origin: baseURL, "X-Jaunty-User": previous },
+        data: {},
+      })
+    ).status(),
+  ).toBe(204);
+  const id = await login();
+  const headers = { Origin: baseURL, "X-Jaunty-User": id };
+  const share = "/api/account/share";
+  const data = {
+    current: null,
+    items: [
+      {
+        id: crypto.randomUUID(),
+        title: "Private trip",
+        date: "2025-06-12",
+        time: "",
+      },
+    ],
+  };
+  async function blocked() {
+    expect((await request.put(share, { headers, data })).status()).toBe(403);
+    expect((await request.get(share, { headers })).status()).toBe(403);
+    expect(
+      (
+        await request.delete(share, { headers, data: { current: null } })
+      ).status(),
+    ).toBe(403);
+  }
+  await blocked();
+  const { ciphertext, writeToken } = await sealLog(newKey(), id, {
+    history: [],
+    plans: [],
+  });
+  const saved = await request.put("/api/log", {
+    headers: { ...headers, "X-Jaunty-Write": writeToken },
+    data: { mode: "private", revision: 0, ciphertext },
+  });
+  expect(saved.status()).toBe(200);
+  await blocked();
+  expect(
+    (await request.delete("/api/account", { headers, data: {} })).status(),
+  ).toBe(204);
 });

@@ -200,6 +200,15 @@ export async function account(request, env, handlers, fixture) {
   }
   if (path === "/api/account/share") {
     if (!["GET", "PUT", "DELETE"].includes(method)) return error(405);
+    // The public page and calendar are readable by the service. Even a
+    // stale tab cannot publish before choosing standard account storage.
+    const allowed = await db
+      .prepare(
+        "SELECT 1 AS allowed FROM account_logs WHERE user_id = ? AND mode = 'standard'",
+      )
+      .bind(user.id)
+      .first();
+    if (!allowed) return error(403);
     return publish(request, db, "account:" + user.id);
   }
   if (path === "/api/account" && method === "DELETE") {

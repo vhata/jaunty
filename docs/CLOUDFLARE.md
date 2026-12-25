@@ -44,8 +44,9 @@ handles the API and shared links and returns 404 for anything else.
 ## What leaves the browser
 
 - [Signing in](ACCOUNTS.md) creates an account with Google or Discord.
-  Saved account logs are readable by the service and include decisions,
-  original records, source labels, references and notes. A revision check
+  Standard accounts send readable trips, including decisions, original
+  records, source labels, references and notes. Private accounts send
+  an encrypted log and a separate write credential. A revision check
   prevents a stale save from replacing another device’s changes. Account
   deletion removes the live account, its log, sessions and shared links.
 - Saving a guest backup uploads an encrypted copy of both flights and plans,
@@ -58,7 +59,7 @@ handles the API and shared links and returns 404 for anything else.
   derives separate credentials for authorization and AES-GCM encryption.
   D1 stores a hash of the authorization credential and the encrypted copy.
   Browser storage and an unlocked device still need protection.
-- Sharing sends up to 500 dated entries in readable form. Check titles for
+- Sharing from a guest or Standard account sends up to 500 dated entries in readable form. Check titles for
   personal details. Anyone with either link can read the itinerary and
   derive the other link. Updating an existing link keeps its audience.
   Check the current link on a new device before updating or revoking it.
@@ -136,7 +137,7 @@ npx wrangler d1 migrations list DB --remote
 **Remote change, potentially billable.** Review pending SQL in
 `worker/migrations/`. The first migration creates the backups and itineraries
 tables. The account migrations add identities, sessions, login attempts,
-users and versioned logs. Confirm only after checking the database name.
+users, versioned logs and their storage modes. Confirm only after checking the database name.
 
 ```sh
 npx wrangler d1 migrations apply DB --remote
