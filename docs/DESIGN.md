@@ -122,17 +122,23 @@ see the new trip. Stopping removes the page and the calendar feed.
 Most travelers expect to sign in and find their trips. An account stores
 the whole log on the server, where the service can read it, as TripIt
 does. That reverses the guest promise, so the page says it in the
-sign-in dialog and again on the account page, and nothing is uploaded by
-signing in. A sign-in service is asked for a name and an email address
-only, and two sign-ins with one email address are two accounts.
+sign-in dialog and again on the account page. Signing in sends no trips.
+Those already in the browser stay there until the traveler adds them. A
+sign-in service supplies an account identifier and a name, and Google
+adds a verified email address. Two sign-ins with one email address are
+two accounts.
 
 An account's log is held in memory and never written to browser storage.
 Signing out or deleting the account sends the browser back to the guest
-page, and other tabs follow at once. A tab brought back to the front asks
-who is signed in and drops its view if the answer changed. A shared
-computer therefore shows the next person nothing, which a cached copy
-could not promise. The cost is that an account needs a connection, so
-offline access has to solve storage for accounts separately.
+page, and other tabs in that browser follow at once. A tab brought back
+to the front asks who is signed in and drops its view if the answer
+changed. It keeps its view if the server cannot be reached, so a session
+ended from another device is only noticed once the tab is online again.
+After sign-out the browser holds nothing from the account, which a
+cached copy could not promise. Trips saved there as a guest are a
+separate log and stay until they are added to an account or cleared.
+The cost is that an account needs a connection, so offline access has to
+solve storage for accounts separately.
 
 Each change is saved before the page shows it. The server refuses a save
 based on an older revision, one from a tab that belongs to a different
