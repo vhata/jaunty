@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Jaunty paper plane</title>
+  <circle cx="64" cy="64" r="64" fill="#fff6dc"/>
+  <circle cx="64" cy="64" r="59" fill="none" stroke="#153946" stroke-width="5"/>
+  <g transform="translate(22 19) scale(1.8)">
+    <path fill="#df4929" d="M2 25 45 4 32 45l-12-13L38 12 15 29Z"/>
+    <path fill="#183e46" d="m17 33 5 5-8 5Z"/>
+  </g>
+</svg>

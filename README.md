@@ -1,4 +1,4 @@
-# Jaunty
+# ![Jaunty](docs/brand/banner.png)
 
 A free website for keeping your trips in one place and working out which
 flights you actually took. Bring what you have from Flighty or TripIt,

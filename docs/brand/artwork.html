@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Jaunty repository artwork</title>
+  <style>
+    @font-face {
+      font-family: Fraunces;
+      font-weight: 100 900;
+      font-style: italic;
+      src: url("../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2");
+    }
+    @font-face {
+      font-family: "DM Sans";
+      font-weight: 100 900;
+      src: url("../../node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2");
+    }
+    body {
+      margin: 0;
+      color: #153946;
+    }
+    .logo {
+      display: block;
+      width: 512px;
+    }
+    section {
+      display: flex;
+      position: relative;
+      background: #faf4df;
+      width: 1440px;
+      height: 440px;
+    }
+    .social {
+      width: 1280px;
+      height: 640px;
+    }
+    .city {
+      flex: 1;
+      min-width: 0;
+      object-fit: cover;
+      object-position: 70% center;
+    }
+    .stub {
+      width: 680px;
+      padding-left: 18px;
+      box-sizing: border-box;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      position: relative;
+      background: linear-gradient(#fff9e9, #faefce);
+    }
+    .stub::after {
+      content: "";
+      position: absolute;
+      right: -16px;
+      width: 32px;
+      height: 100%;
+      background: inherit;
+      mask: radial-gradient(circle, black 9px, transparent 10px) center / 32px
+        28px;
+    }
+    .name {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font: italic 750 132px/1.15 Fraunces;
+      letter-spacing: -7px;
+      padding-right: 8px;
+    }
+    .name img {
+      width: 116px;
+    }
+    .social .name {
+      margin-top: 10px;
+    }
+    p {
+      margin: 22px 0 0;
+      font: 550 40px/1.25 "DM Sans";
+      letter-spacing: -1.4px;
+    }
+    .stripe {
+      position: absolute;
+      left: 0;
+      inset-block: 0;
+      width: 18px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #d64b2b 0 22px,
+        transparent 22px 40px,
+        #196171 40px 62px,
+        transparent 62px 80px
+      );
+    }
+  </style>
+  <img class="logo" src="logo.svg" alt="Jaunty paper plane" />
+  <section class="banner">
+    <div class="stub">
+      <div class="stripe"></div>
+      <div class="name"><img src="../../public/mark.svg" alt="" />Jaunty</div>
+    </div>
+    <img class="city" src="../../public/lisbon.svg" alt="Flying over Lisbon" />
+  </section>
+  <section class="social">
+    <div class="stub">
+      <div class="stripe"></div>
+      <div class="name"><img src="../../public/mark.svg" alt="" />Jaunty</div>
+      <p>Your personal flight log</p>
+    </div>
+    <img class="city" src="../../public/lisbon.svg" alt="Flying over Lisbon" />
+  </section>
+</html>
