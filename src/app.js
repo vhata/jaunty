@@ -54,6 +54,8 @@ import { kinds, plan, manualPlan, importPlans, itinerary } from "./plans.js";
 import { parseImport } from "./import/index.js";
 import { statusCard, advanceStatus } from "./status.js";
 import "./status.css";
+import { eligibleFlights, bulkView, bindBulk, confirmFlights } from "./bulk.js";
+import "./bulk.css";
 import { backup, shareTrip, sharedLinks, hasKey, copy } from "./cloud.js";
 import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
@@ -276,8 +278,10 @@ function log(summary, groups) {
   const { flown, codes } = summary;
   const open = groups.filter(pending);
   const trips = itinerary(history, plans, today());
+  const together = eligibleFlights(history, today()).length;
   const badge = { now: "Now", upcoming: "Upcoming" };
   return `${open.length ? `<button class="banner" data-action="review" data-id="${open[0][0].id}"><span>${icon("file-text")} ${count(open.length, "route")} to review</span> Review now ${icon("arrow-right")}</button>` : ""}
+  ${together > 1 ? `<button class="banner" data-action="bulk"><span>${icon("check")} ${count(together, "past flight")} can be confirmed together</span> Review together ${icon("arrow-right")}</button>` : ""}
   <section class="dashboard"><div><h2>Trips</h2>
   ${!trips.length ? "<p>Confirmed flights and your plans will appear here. Only flights you mark as flown count toward your recap.</p>" : ""}
   ${trips
@@ -439,6 +443,18 @@ function tripOptions() {
     .join("")}</datalist>`;
 }
 
+// A long history arrives as hundreds of bookings. Offer the plain past
+// ones in one list and leave anything ambiguous to its own review.
+function bulk() {
+  modal("Review past flights", bulkView(history, today()), (fields) =>
+    save(
+      confirmFlights(history, fields.getAll("flown"), today()),
+      "Flights confirmed.",
+    ),
+  );
+  bindBulk(dialog.querySelector("form"));
+}
+
 function review(group) {
   const first = group[0].original;
   const selectable = group.some((e) => !e.canceled);
@@ -512,6 +528,9 @@ function addRecords(rows, planRows = []) {
     "log",
     nextPlans,
   );
+  const eligible = eligibleFlights(history, today());
+  if (eligible.length > 1 && eligible.some((e) => added.includes(e)))
+    return bulk();
   const group = reviewGroups(history).find((group) =>
     group.some((e) => added.includes(e) && e.status === "pending"),
   );
@@ -624,6 +643,8 @@ document.addEventListener("click", (event) => {
           (trip) => trip.name === button.dataset.trip,
         ),
       );
+    case "bulk":
+      return bulk();
     case "next-status":
       return advanceStatus(button);
     case "add-plan":

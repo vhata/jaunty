@@ -593,3 +593,70 @@ test("fictional flight updates appear only in the Lisbon sample", async ({
   await expect(page.locator(".leg")).toHaveCount(1);
   await expect(card).toHaveCount(0);
 });
+
+test("confirm a long history together and leave doubtful days alone", async ({
+  page,
+}, info) => {
+  await page.clock.setFixedTime(new Date("2026-01-10T12:00:00"));
+  const rows = [
+    "from,to,date,time,number,trip",
+    "LHR,LIS,2025-03-01,08:00,JT101,Spring",
+    "LIS,LHR,2025-03-05,18:00,JT102,Spring",
+    "LHR,JFK,2025-05-10,10:00,JT300,New York",
+    "JFK,LHR,2025-05-17,21:00,JT301,New York",
+    // Two departures on one route and day need their own decision.
+    "LHR,CDG,2025-07-01,07:00,JT400,Paris",
+    "LHR,CDG,2025-07-01,12:00,JT402,Paris",
+    // Still ahead, so nobody can have flown it.
+    "LHR,CPT,2026-02-01,19:00,JT500,Cape Town",
+  ];
+  await upload(page, [
+    {
+      name: "history.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(rows.join("\n")),
+    },
+  ]);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Review past flights");
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(dialog.locator('[name="flown"]')).toHaveCount(4);
+  await expect(dialog.locator(".bulk-confirm")).toBeDisabled();
+  await dialog.locator("[data-select-all]").check();
+  await dialog.getByRole("checkbox", { name: /JT102/ }).uncheck();
+  await expect(dialog.locator(".bulk-confirm")).toHaveText("Confirm 3 flights");
+  await capture(page, info, "bulk");
+  await dialog.locator(".bulk-confirm").click();
+  await expect(page.locator("#notice")).toContainText("Flights confirmed");
+  await expect(page.locator(".route")).toHaveCount(3);
+  // One past flight left, so the shared review is no longer offered.
+  await expect(
+    page.getByRole("button", { name: /Review together/ }),
+  ).toHaveCount(0);
+  await expect(page.locator(".banner")).toContainText("3 routes to review");
+  // The upcoming booking shows in its trip and is not counted.
+  await expect(page.locator("article", { hasText: "Cape Town" })).toContainText(
+    "Booked, not yet confirmed",
+  );
+  await click(page, "Recap");
+  await expect(page.locator(".poster")).toContainText("3 flights");
+});
+
+test("reopen the shared review from the overview", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-01-10T12:00:00"));
+  await upload(page, [
+    {
+      name: "two.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "from,to,date,time,number\nLHR,LIS,2025-03-01,08:00,JT101\nLIS,LHR,2025-03-05,18:00,JT102",
+      ),
+    },
+  ]);
+  // Reading the file is asynchronous. Wait for the review before closing it.
+  await expect(page.getByRole("dialog")).toContainText("Review past flights");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".banner")).toHaveCount(2);
+  await page.getByRole("button", { name: /Review together/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("Select all 2 flights");
+});
