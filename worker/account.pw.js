@@ -50,7 +50,8 @@ test("sign in, find the same trips on a second device, and leave none on a share
   await addFlight(page, "LIS", "Lisbon weekend");
   await click(page, "Sign in");
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("where the service can read them");
+  await expect(dialog).toContainText("you choose once how the account keeps");
+  await expect(dialog).toContainText("nobody can recover a lost key");
   await dialog.getByRole("link", { name: "Continue with Test" }).click();
   const account = page.getByRole("button", { name: /Alex/ });
   // A new account is asked how to keep its trips before anything else.
@@ -93,8 +94,19 @@ test("sign in, find the same trips on a second device, and leave none on a share
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   await expect(page.locator("article")).toHaveCount(0);
   expect(await stored(page)).toEqual([]);
+  // Sam's account is new, so it asks its own question first and then
+  // shows an empty log.
   await page.goto("/auth/test/start?user=sam");
-  await expect(page.getByRole("button", { name: /Sam/ })).toBeVisible();
+  await expect(page.locator("#app")).toContainText(
+    "How should Jaunty keep your trips?",
+  );
+  await click(page, "Use Standard");
+  await expect(page.getByRole("button", { name: /Sam/ })).toContainText(
+    "Saved",
+  );
+  await expect(
+    page.getByRole("button", { name: "Try the sample" }),
+  ).toBeVisible();
   await expect(page.locator("article")).toHaveCount(0);
 
   // The phone is still signed in and still has both trips.
@@ -106,8 +118,15 @@ test("sign in, find the same trips on a second device, and leave none on a share
   await click(phone, "Delete account…");
   await click(phone, "Delete account and trips");
   await expect(phone.getByRole("button", { name: "Sign in" })).toBeVisible();
+  // Signing in again finds a new account that has chosen nothing and
+  // holds no trips.
   await phone.goto("/auth/test/start?user=alex");
-  await expect(phone.getByRole("button", { name: /Alex/ })).toBeVisible();
+  await expect(phone.locator("#app")).toContainText(
+    "How should Jaunty keep your trips?",
+  );
+  await expect(
+    phone.getByRole("button", { name: "Use Private" }),
+  ).toBeVisible();
   await expect(phone.locator("article")).toHaveCount(0);
   await phone.context().close();
 });

@@ -120,9 +120,11 @@ see the new trip. Stopping removes the page and the calendar feed.
 ## Accounts
 
 Most travelers expect to sign in and find their trips. An account stores
-the whole log on the server, where the service can read it, as TripIt
-does. That reverses the guest promise, so the page says it in the
-sign-in dialog and again on the account page. Signing in sends no trips.
+the whole log on the server. A Standard account, described here, stores
+it where the service can read it, as TripIt does. That reverses the
+guest promise. A Private account, described in the next section, keeps
+the promise by sealing the log first. The sign-in dialog explains both
+before anyone signs in, and the account page says which one applies. Signing in sends no trips.
 Those already in the browser stay there until the traveler adds them. A
 sign-in service supplies an account identifier and a name, and Google
 adds a verified email address. Two sign-ins with one email address are

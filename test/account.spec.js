@@ -148,7 +148,13 @@ test("a guest is told what signing in stores before choosing a service", async (
   await addFlight(page);
   await click(page, "Sign in");
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("where the service can read them");
+  await expect(dialog).toContainText(
+    "Standard stores them on Jaunty's server where the service can read them",
+  );
+  await expect(dialog).toContainText(
+    "Private encrypts them in your browser with a recovery key that only you hold",
+  );
+  await expect(dialog).toContainText("nobody can recover a lost key");
   await expect(dialog).toContainText("never asks for your mail");
   await expect(dialog).toContainText("until you choose to add them");
   await expect(dialog.getByRole("link")).toHaveText([
@@ -676,6 +682,10 @@ test("a private account saves only sealed text and locks again on reload", async
   await page.getByRole("button", { name: /Alex/ }).click();
   await expect(dialog).toContainText("Private account");
   await expect(dialog).toContainText("cannot read them");
+  await expect(dialog).toContainText(
+    "A password manager that saved the key still has it",
+  );
+  await expect(dialog).toContainText("Download my data is readable");
   await expect(
     dialog.getByRole("button", { name: "Shared links" }),
   ).toHaveCount(0);

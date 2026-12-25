@@ -873,7 +873,7 @@ input[list="airports"] {
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
-.modes article {
+.modes .mode {
   display: grid;
   gap: 12px;
   align-content: start;

@@ -133,14 +133,14 @@ export function choiceScreen(icon) {
   <h1>How should Jaunty keep your trips?</h1>
   <p>Choose once for this account. Trips already in this browser stay here until you add them, whichever you pick.</p>
   <div class="modes">
-    <article><h2>${icon("cloud-upload")} Standard</h2>
+    <div class="mode"><h2>${icon("cloud-upload")} Standard</h2>
       <p>Sign in on any device and your trips are there.</p>
       <ul><li>Jaunty's service can read your trips, including notes and booking references.</li><li>Nothing to remember beyond your sign-in.</li><li>You can share a trip as a page and a calendar feed.</li></ul>
-      <button data-action="mode" data-mode="standard">Use Standard</button></article>
-    <article><h2>${icon("lock-keyhole")} Private</h2>
+      <button data-action="mode" data-mode="standard">Use Standard</button></div>
+    <div class="mode"><h2>${icon("lock-keyhole")} Private</h2>
       <p>Your trips are encrypted in your browser before they are saved. Jaunty stores them and cannot read them.</p>
       <ul><li>You enter a recovery key on each device, and again each time you reload.</li><li>Lose the key and the trips are gone. Nobody can reset it, and signing in again does not unlock them.</li><li>No shared trip links from a private account for now.</li></ul>
-      <button data-action="mode" data-mode="private">Use Private</button></article>
+      <button data-action="mode" data-mode="private">Use Private</button></div>
   </div>
   <p>Either way Jaunty knows who you are, when you save and how much you store. The choice stays with the account. To change it you delete the account and start again.</p>
   <p>Private relies on this site sending your browser the code it claims to. It protects your trips from anyone reading Jaunty's database. It cannot protect them from a site that has been tampered with.</p>
@@ -334,7 +334,8 @@ export function signIn(app, providers) {
           `<a class="provider" href="/auth/${encodeURIComponent(p.id)}/start">Continue with ${escape(p.name)}</a>`,
       )
       .join("")}</div>
-    <p>Trips in an account are stored on Jaunty's server, where the service can read them. The sign-in service tells Jaunty an account identifier and your name, and Google adds your email address. Jaunty never asks for your mail, contacts, servers or messages.</p>
+    <p>After signing in you choose once how the account keeps its trips. <b>Standard</b> stores them on Jaunty's server where the service can read them. <b>Private</b> encrypts them in your browser with a recovery key that only you hold, so Jaunty stores them and cannot read them, and nobody can recover a lost key.</p>
+    <p>The sign-in service tells Jaunty an account identifier and your name, and Google adds your email address. Jaunty never asks for your mail, contacts, servers or messages.</p>
     <p>Signing in leaves the trips already in this browser where they are until you choose to add them to your account.</p>
     <button type="button" data-action="close">Not now</button>`,
   );
@@ -380,7 +381,11 @@ export function manage(app, user) {
             ? "<p>You have not yet chosen how Jaunty keeps your trips, and nothing is stored.</p>"
             : ""
     }
-    <p>After you sign out, this browser keeps nothing from your account${mode === "private" ? ", the recovery key included" : ""}.</p>
+    <p>${
+      mode === "private"
+        ? "When you sign out, Jaunty clears your trips and the recovery key from this page and keeps neither in this browser. A password manager that saved the key still has it, and a file from Download my data is readable and stays where you saved it."
+        : "After you sign out, this browser keeps nothing from your account."
+    }</p>
     ${state === "sample" ? '<p class="caution">Exit the sample to download your data, add trips from this browser or delete your account.</p>' : ""}
     ${state === "unread" ? '<p class="caution">Your trips could not be read, so there is nothing to download yet. Reload to try again.</p>' : ""}
     ${state === "locked" ? '<p class="caution">Your trips are locked. Unlock them with your recovery key to download or add to them.</p>' : ""}
