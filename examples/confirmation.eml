@@ -1,0 +1,29 @@
+From: Fictional Airline <bookings@example.invalid>
+Subject: Fwd: Lisbon weekend
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="fictional"
+
+--fictional
+Content-Type: text/plain; charset=UTF-8
+
+JT207 LHR to LIS 2025-06-12 13:45
+--fictional
+Content-Type: text/html; charset=UTF-8
+
+<html><head><script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FlightReservation",
+  "reservationNumber": "PRIVATE",
+  "reservationStatus": "https://schema.org/ReservationConfirmed",
+  "reservationFor": {
+    "@type": "Flight",
+    "flightNumber": "207",
+    "airline": { "iataCode": "JT" },
+    "departureAirport": { "iataCode": "LHR" },
+    "arrivalAirport": { "iataCode": "LIS" },
+    "departureTime": "2025-06-12T13:45:00+01:00"
+  }
+}
+</script></head><body>Lisbon weekend</body></html>
+--fictional--

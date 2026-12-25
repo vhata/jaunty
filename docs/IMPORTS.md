@@ -55,3 +55,22 @@ Timed entries beginning with Hotel, Stay, Train, Rail, Car rental, Rental
 car, Car hire, Tour, Activity or Restaurant can become plans. Calendar
 descriptions are ignored. Review skipped events such as all-day headers,
 recurrences and plans with UTC times. Add missing details by hand.
+
+## Forwarded confirmations
+
+Paste flight lines from a booking message or save the message as .eml.
+For plain text, use one flight per line in local departure time. Start
+a cancellation with Canceled or Cancelled.
+
+```text
+JT207 LHR to LIS 2025-06-12 13:45
+Canceled: JT210 LIS to LHR 2025-06-15 09:00
+```
+
+The [fictional email](../examples/confirmation.eml) includes
+[FlightReservation JSON-LD](https://developers.google.com/workspace/gmail/markup/reference/flight-reservation).
+When present this takes precedence over plain text. The reader looks for
+inline text and structured flight reservations. It never renders email
+HTML or connects to an inbox. Attachments, arbitrary prose and other
+reservation types are outside its scope. Review each flight and add
+anything missing before discarding the message.

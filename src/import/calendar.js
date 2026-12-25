@@ -29,6 +29,10 @@ function stamp(value, from) {
   const date = [y, m, d].join("-");
   const time = h + ":" + min;
   if (!z) return { date, time };
+  return departureUTC(from, date, time, sec);
+}
+
+export function departureUTC(from, date, time, sec) {
   if (!from)
     throw Error(
       "UTC plan times need a local time zone. Add this plan by hand.",

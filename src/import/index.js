@@ -1,3 +1,4 @@
+import { confirmation } from "./confirmation.js";
 import { calendar } from "./calendar.js";
 import { tripFile } from "./trips.js";
 import Papa from "papaparse";
@@ -32,6 +33,7 @@ function flighty(row, record, warnings) {
 
 export function parseImport(name, text) {
   text = text.replace(/^\uFEFF/, "");
+  if (/\.(txt|eml)$/i.test(name)) return confirmation(name, text);
   if (/^\s*BEGIN:VCALENDAR/i.test(text) || /\.ics$/i.test(name))
     return calendar(name, text);
   if (/^\s*[\[{]/.test(text) || /\.json$/i.test(name)) {
