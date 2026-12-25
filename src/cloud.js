@@ -29,7 +29,7 @@ const when = (iso) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
-const copyField = (label, value) =>
+export const copyField = (label, value) =>
   `<label>${label}<span class="copy"><input readonly value="${escape(value)}"><button type="button" data-action="copy" data-value="${escape(value)}">Copy</button></span></label>`;
 
 export const hasKey = () => Boolean(read().key);

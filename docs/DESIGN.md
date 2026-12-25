@@ -147,6 +147,12 @@ copy is removed afterwards only if it still matches what was shown. A
 sample is never saved, and from inside one the account page offers only
 sign-out.
 
+An account shares one trip the same way a guest does, with the same
+ticked items and nothing else, and the links belong to the account. The
+server keeps the items and not the trip they came from, so after a
+reload the page warns that sharing will replace "another trip". Links
+made as a guest stay with their access key and are not adopted.
+
 Open questions: whether a guest's key backup can be opened straight into
 an account, and how a traveler who wants an account the service cannot
 read unlocks it on a new device.

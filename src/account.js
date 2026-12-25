@@ -1,4 +1,5 @@
-import { escape, count } from "./format.js";
+import { escape, count, dayLabel } from "./format.js";
+import { publicItems, copyField } from "./cloud.js";
 
 const unreachable =
   "Jaunty could not reach its server. Check your connection and try again.";
@@ -14,7 +15,7 @@ const messages = {
 // Every request after the first names the account this tab opened. The
 // server refuses it once another tab has signed in as somebody else, so
 // one person's trips are never saved into another's account.
-async function request(path, { method = "GET", user, data } = {}) {
+async function request(path, { method = "GET", user, data, refusals } = {}) {
   let response;
   try {
     response = await fetch(path, {
@@ -32,9 +33,12 @@ async function request(path, { method = "GET", user, data } = {}) {
     throw Error(unreachable);
   }
   if (!response.ok)
-    throw Object.assign(Error(messages[response.status] || unreachable), {
-      status: response.status,
-    });
+    throw Object.assign(
+      Error(
+        refusals?.[response.status] || messages[response.status] || unreachable,
+      ),
+      { status: response.status },
+    );
   if (response.status === 204) return null;
   // A static host answers any path with the page itself.
   if (!response.headers.get("Content-Type")?.includes("application/json"))
@@ -122,6 +126,95 @@ export function combine(account, local) {
   };
 }
 
+// An account shares one trip at a time, as a page and a calendar feed.
+// The server keeps only the chosen items, so which trip they came from
+// is remembered here for as long as the page stays open.
+let sharedTrip = null;
+const linksTo = ({ token }) => {
+  if (!token) return null;
+  const url = new URL("/trip/" + token, location.origin).href;
+  return { url, calendar: url + ".ics" };
+};
+const tokenOf = (links) => links.url.slice(links.url.lastIndexOf("/") + 1);
+const shareRefusals = {
+  400: "Check your itinerary dates, times and titles before trying again.",
+  409: "What your account shares changed on another device. Close this and open it again.",
+};
+const shareRequest = (user, method, data) =>
+  request("/api/account/share", {
+    user,
+    method,
+    data,
+    refusals: shareRefusals,
+  });
+const sharedNow = async (user) => linksTo(await shareRequest(user));
+const sharedName = (links) =>
+  sharedTrip?.url === links.url
+    ? escape(sharedTrip.name) || "ungrouped items"
+    : "another trip";
+
+function showLinks(app, user, links) {
+  app.modal(
+    "Shared itinerary",
+    `<p>Anyone with these links can see the items chosen for <b>${sharedName(links)}</b>, and nothing else from your account.</p>
+    ${copyField("Page", links.url)}
+    ${copyField("Calendar feed", links.calendar)}
+    <div class="buttons"><button class="primary" type="button" data-action="close">Done</button><button type="submit">Stop sharing</button></div>`,
+    async () => {
+      await shareRequest(user, "DELETE", { current: tokenOf(links) });
+      app.close();
+      app.notify("Sharing stopped. The old links no longer work.");
+    },
+  );
+}
+
+export async function accountLinks(app, user) {
+  const links = await sharedNow(user);
+  if (!links) return app.notify("Nothing is shared from your account.");
+  showLinks(app, user, links);
+}
+
+export async function shareFromAccount(app, user, trip) {
+  const live = await sharedNow(user);
+  const items = publicItems(trip);
+  const other =
+    live && sharedTrip?.url === live.url && sharedTrip.name !== trip.name;
+  const unknown = live && sharedTrip?.url !== live.url;
+  app.modal(
+    "Share this trip",
+    `<p>Choose what a person with the link will see. Your trip name, places, booking references, notes and source files stay private.</p>
+    ${
+      items.length
+        ? items
+            .map(
+              (item) =>
+                `<label class="option"><input type="checkbox" name="item" value="${escape(item.id)}" ${item.booked ? "" : "checked"}>
+      <span><b>${escape(item.title)}</b><small>${[dayLabel(item.date), item.time, item.booked ? "Not yet confirmed" : ""].filter(Boolean).join(" · ")}</small></span></label>`,
+            )
+            .join("")
+        : "<p><b>Nothing here has a date yet.</b> Add dates to share this trip.</p>"
+    }
+    ${other || unknown ? `<p class="caution">Your account already shares <b>${sharedName(live)}</b>. People who have its links will see ${unknown ? "what you choose here" : "this trip"} instead.</p>` : ""}
+    <div class="buttons">${items.length ? `<button class="primary" type="submit" value="share">${!live ? "Create link" : other || unknown ? "Replace shared trip" : "Update shared link"}</button>` : ""}
+    ${live ? '<button type="submit" value="links">Show current links</button>' : ""}</div>`,
+    async (fields, submit) => {
+      if (submit.value === "links") return showLinks(app, user, live);
+      const chosen = publicItems(trip, fields.getAll("item")).map(
+        ({ id, title, date, time }) => ({ id, title, date, time }),
+      );
+      if (!chosen.length) throw Error("Choose at least one item to share.");
+      const made = linksTo(
+        await shareRequest(user, "PUT", {
+          current: live ? tokenOf(live) : null,
+          items: chosen,
+        }),
+      );
+      sharedTrip = { url: made.url, name: trip.name };
+      showLinks(app, user, made);
+    },
+  );
+}
+
 const label = (user) => escape(user.name || user.email || "Your account");
 const size = (log) =>
   `${count(log.history.length, "flight record")} and ${count(log.plans.length, "plan")}`;
@@ -173,6 +266,7 @@ export function manage(app, user) {
     ${state === "sample" ? '<p class="caution">Exit the sample to download your data, add trips from this browser or delete your account.</p>' : ""}
     ${state === "unread" ? '<p class="caution">Your trips could not be read, so there is nothing to download yet. Reload to try again.</p>' : ""}
     ${held && state === "ready" ? `<p class="caution">This browser also holds ${size(local)} from before you signed in.</p><button type="button" data-action="bring">${app.icon("cloud-upload")} Add them to my account…</button>` : ""}
+    ${state === "ready" ? `<button type="button" data-action="shared">${app.icon("share-2")} Shared links</button>` : ""}
     <div class="buttons"><button type="submit" value="out">${app.icon("log-out")} Sign out</button>
     <button type="submit" value="everywhere">Sign out on every device</button></div>
     ${

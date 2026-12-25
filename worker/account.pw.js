@@ -104,3 +104,71 @@ test("sign in, find the same trips on a second device, and leave none on a share
   await expect(phone.locator("article")).toHaveCount(0);
   await phone.context().close();
 });
+
+test("an account shares chosen items, replaces them with a warning and stops", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await fresh(page, baseURL, "alex");
+  await page.goto("/auth/test/start?user=alex");
+  await addFlight(page, "LIS", "Lisbon weekend");
+  await click(page, "Add a plan");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill("Casa do Miradouro");
+  await dialog.getByLabel("Starts").fill("2025-06-12");
+  await dialog.getByLabel("Booking reference").fill("PRIVATE-REF");
+  await dialog.getByLabel("Trip name").fill("Lisbon weekend");
+  await click(page, "Add to trip");
+  await expect(page.locator(".leg")).toHaveCount(2);
+
+  // Nothing is shared yet.
+  await page.getByRole("button", { name: /Alex/ }).click();
+  await click(page, "Shared links");
+  await expect(page.locator("#notice")).toContainText("Nothing is shared");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Share Lisbon weekend" }).click();
+  await dialog.getByRole("checkbox", { name: /Casa do Miradouro/ }).uncheck();
+  await click(page, "Create link");
+  await expect(dialog).toContainText("Lisbon weekend");
+  const url = await dialog.getByLabel("Page").inputValue();
+  const feed = await dialog.getByLabel("Calendar feed").inputValue();
+  expect(url.startsWith(baseURL + "/trip/")).toBe(true);
+
+  // A reader with no account sees the flight and nothing private.
+  const reader = await (await browser.newContext({ baseURL })).newPage();
+  await reader.goto(url);
+  await expect(reader.locator("body")).toContainText("LHR to LIS");
+  for (const hidden of ["Casa do Miradouro", "PRIVATE-REF", "Lisbon weekend"])
+    await expect(reader.locator("body")).not.toContainText(hidden);
+  expect((await reader.request.get(feed)).status()).toBe(200);
+
+  // After a reload the page no longer knows which trip the links show.
+  await page.reload();
+  await addFlight(page, "OPO", "Porto");
+  await page.getByRole("button", { name: "Share Porto" }).click();
+  await expect(dialog).toContainText("already shares another trip");
+  await click(page, "Replace shared trip");
+  expect(await dialog.getByLabel("Page").inputValue()).toBe(url);
+  await reader.reload();
+  await expect(reader.locator("body")).toContainText("LHR to OPO");
+  await expect(reader.locator("body")).not.toContainText("LHR to LIS");
+
+  // The account page reaches the same links and stops them.
+  await click(page, "Done");
+  await page.getByRole("button", { name: /Alex/ }).click();
+  await click(page, "Shared links");
+  await expect(dialog).toContainText("Porto");
+  await click(page, "Stop sharing");
+  await expect(page.locator("#notice")).toContainText("Sharing stopped");
+  expect((await reader.request.get(url)).status()).toBe(404);
+  expect((await reader.request.get(feed)).status()).toBe(404);
+  await reader.context().close();
+
+  // Guest sharing with an access key is a separate thing and untouched.
+  await page.getByRole("button", { name: /Alex/ }).click();
+  await click(page, "Sign out");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(await stored(page)).toEqual([]);
+});

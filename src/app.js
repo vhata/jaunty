@@ -68,6 +68,8 @@ import {
   signIn,
   manage,
   bring,
+  shareFromAccount,
+  accountLinks,
 } from "./account.js";
 import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
@@ -267,6 +269,8 @@ const member = {
       .map((trip) => trip.name)
       .filter(Boolean)
       .slice(0, 4),
+  notify: (message) => notify(message),
+  close: () => dialog.close(),
   service: (id) => providers.find((p) => p.id === id)?.name || id,
   state: () =>
     demo ? "sample" : account.revision === undefined ? "unread" : "ready",
@@ -419,7 +423,7 @@ function log(summary, groups) {
     .map(
       (
         trip,
-      ) => `<article class="trip">${demo || account ? "" : `<button class="quiet square share" data-action="share" data-trip="${escape(trip.name)}" aria-label="Share ${escape(trip.name) || "ungrouped items"}">${icon("share-2")}</button>`}<h3><span>${escape(trip.name) || "Ungrouped"}${badge[trip.when] ? ` <b class="when ${trip.when}">${badge[trip.when]}</b>` : ""}</span> <small>${[rangeLabel(trip.start, trip.end), trip.flights ? count(trip.flights, "flight") : "", trip.plans ? count(trip.plans, "plan") : ""].filter(Boolean).join(" · ")}</small></h3>
+      ) => `<article class="trip">${demo ? "" : `<button class="quiet square share" data-action="share" data-trip="${escape(trip.name)}" aria-label="Share ${escape(trip.name) || "ungrouped items"}">${icon("share-2")}</button>`}<h3><span>${escape(trip.name) || "Ungrouped"}${badge[trip.when] ? ` <b class="when ${trip.when}">${badge[trip.when]}</b>` : ""}</span> <small>${[rangeLabel(trip.start, trip.end), trip.flights ? count(trip.flights, "flight") : "", trip.plans ? count(trip.plans, "plan") : ""].filter(Boolean).join(" · ")}</small></h3>
     ${trip.days.map((day) => `<h4>${dayLabel(day.date)}</h4>${day.items.map(item).join("")}`).join("")}</article>`,
     )
     .join("")}
@@ -788,16 +792,17 @@ function act(button) {
     case "backup":
       return backup(cloud);
     case "shared":
-      return sharedLinks(cloud);
+      return account ? accountLinks(member, account.user) : sharedLinks(cloud);
     case "copy":
       return copy(button, notify);
-    case "share":
-      return shareTrip(
-        cloud,
-        itinerary(history, plans, today()).find(
-          (trip) => trip.name === button.dataset.trip,
-        ),
+    case "share": {
+      const trip = itinerary(history, plans, today()).find(
+        (trip) => trip.name === button.dataset.trip,
       );
+      return account
+        ? shareFromAccount(member, account.user, trip)
+        : shareTrip(cloud, trip);
+    }
     case "bulk":
       return bulk();
     case "next-status":
