@@ -158,7 +158,7 @@ export function backup(app) {
     return app.modal(
       "Back up and move",
       `<p>Keep a copy you can open on another phone or computer. Jaunty encrypts your log in this browser with an access key that only you hold, so the copy cannot be read without it.</p>
-      <p>No account, email or password is involved.</p>
+      <p>No account, email or password is involved.${state.key ? " This device already has an access key from earlier, and a new backup will use it." : ""}</p>
       <div class="buttons"><button class="primary" type="submit" value="create">${app.icon("cloud-upload")} Create a backup</button>
       <button type="submit" value="restore">${app.icon("key-round")} I have an access key</button></div>`,
       async (fields, submit) => {
@@ -236,7 +236,7 @@ export function backup(app) {
         case "erase":
           return app.modal(
             "Delete the backup?",
-            `<p>This removes the encrypted copy from Jaunty's server. Your log on this device stays. A shared itinerary link keeps working until you stop sharing it.</p>
+            `<p>This removes the encrypted copy from Jaunty's server. Your log on this device stays. A shared itinerary link keeps working until you stop sharing it. This device keeps the access key, and a new backup made here will use the same one.</p>
             <div class="buttons"><button type="submit">Delete backup</button><button type="button" data-action="close">Keep it</button></div>`,
             async () => {
               guard(app, state);
