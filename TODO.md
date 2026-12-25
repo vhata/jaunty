@@ -42,6 +42,23 @@ the commit message. Git keeps the history.
   an expiry inside six months of a trip's end shows on that trip and
   that the document number never leaves the device unencrypted.
 
+- `trip-collaboration` — **Let a companion add to a shared trip.**
+  A shared itinerary is read-only and has no followers. Start from
+  `worker/itinerary.js` and `src/cloud.js`. Verify with two browser
+  profiles that a companion's added plan appears on the owner's trip,
+  that the companion cannot read the owner's other trips or sources,
+  and that removing the companion ends their access.
+
+- `account-recovery-drill` — **Keep deleted accounts and revoked access
+  from returning after a database restore.** The owner asked about the
+  risks of storing readable trips in `jaunty-prod` #745, 25 December 2026.
+  Start from [the Cloudflare guide](docs/CLOUDFLARE.md) and the account
+  migrations. Document a recovery procedure and rehearse it with an
+  isolated fictional database. Restore a copy from before a deletion,
+  sign-out and link revocation. Before allowing traffic, verify the
+  deleted account and log are gone, old sessions and revoked links fail,
+  and the other traveler's log still opens.
+
 ## Blocked
 
 - `traveler-walkthrough` — **Find out whether a traveler can explain and
@@ -67,11 +84,14 @@ the commit message. Git keeps the history.
   real HTTPS deployment with fictional data, check the effective host,
   billing and usage alerts, traffic controls, a restore and a conflict
   between two browser profiles, a calendar subscription and its
-  revocation.
+  revocation. Check Google and Discord sign-in on the intended domain,
+  saving and returning on a second device, changing accounts, signing
+  out everywhere and deleting a fictional account. Keep provider secrets
+  and traveler data out of reports.
   - Source: the mission and the owner's offer to run Cloudflare commands,
     24 December 2026.
-  - Blocked by the owner's choice of account, budget, retention and
-    access policy, and approval to release.
+  - Blocked by provider configuration and owner approval for the
+    account release, retention policy and hosted checks.
 
 - `live-flight-status` — **Show real delays, gates and cancellations.**
   `src/status.js` matches reports to a booking and the Lisbon sample
@@ -89,15 +109,6 @@ the commit message. Git keeps the history.
   key and that an unknown sender is dropped.
   - Blocked by the owner's choice of domain and approval of inbound
     mail routing, storage of message contents and its cost.
-
-- `trip-collaboration` — **Let a companion add to a shared trip.**
-  A shared itinerary is read-only and has no followers. Start from
-  `worker/itinerary.js` and `src/cloud.js`. Verify with two browser
-  profiles that a companion's added plan appears on the owner's trip,
-  that the companion cannot read the owner's other trips or sources,
-  and that removing the companion ends their access.
-  - Blocked by the owner's decision on whether Jaunty gains accounts or
-    stays with access keys.
 
 - `fare-tracking` — **Watch a fare or seat for a planned flight.**
   Listed as absent in the coverage guide. Start from `src/status.js`,
