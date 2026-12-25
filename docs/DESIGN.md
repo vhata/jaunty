@@ -77,6 +77,27 @@ itinerary planning and live tracking remain open. The question for a first
 usability session is whether someone can explain why exactly one flight
 appears and undo a mistaken choice without losing the source records.
 
+## Plans around the flights
+
+A trip also holds stays, cars, rail and activities. These plans answer a
+different question from a flight. Nobody needs to confirm that they
+boarded a hotel, so a plan joins its trip as soon as it is saved and
+leaves when the traveler removes it. A removed plan that came from a file
+stays in storage as removed, so importing the file again cannot restore
+it. Plans live under their own storage key and never reach the map, the
+footprint, the recap or the flight export.
+
+The overview lists each trip as one timeline, day by day, in local dates.
+A stay or a rental appears on its first and last day. Trips that are under
+way or still ahead come first, soonest at the top, then past trips from
+the most recent back.
+
+A booking that still awaits a decision appears in its trip, marked as
+booked, until its departure day has passed. An upcoming trip therefore
+reads complete without anyone claiming a flight they have yet to take.
+It counts nowhere until confirmed, and once the day is over it returns
+to the review list alone.
+
 ## Two footprints
 
 The Footprint view uses confirmed flights and their corrected local

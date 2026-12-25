@@ -30,3 +30,12 @@ the commit message. Git keeps the history.
   change the selection and find the original records after reimport.
   Capture any confusion as a follow-up without personal travel details.
   - Blocked by a volunteer to try the sample and share feedback.
+
+- `tripwaffle-native-export` — **Import a TripWaffle account export.**
+  TripWaffle's FAQ describes a native account JSON, separate from its
+  TripIt exporter, and publishes no field list. Start from
+  `src/import/` and [the FAQ](https://tripwaffle.com/faq/). Verify with
+  a fictional file of that exact shape that a reimport changes nothing,
+  a missed flight still needs a decision and a trip with several events
+  keeps them together.
+  - Blocked by a public schema or a sample export of the native format.

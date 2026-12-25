@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { manual, importRecords, parseFile } from "../src/history.js";
+import { rangeLabel } from "../src/format.js";
 import { importPlans, itinerary, manualPlan, plan } from "../src/plans.js";
 
 const stay = {
@@ -145,4 +146,14 @@ test("an undecided booking shows only while it is still ahead", () => {
   assert.equal(itinerary(pending, [], "2025-06-13").length, 0);
   pending[0].status = "excluded";
   assert.equal(itinerary(pending, [], "2025-06-01").length, 0);
+});
+
+test("a trip's dates read once when they share a month", () => {
+  assert.equal(rangeLabel("2025-06-12", "2025-06-15"), "12 to 15 Jun 2025");
+  assert.equal(
+    rangeLabel("2024-12-31", "2025-01-01"),
+    "31 Dec 2024 to 1 Jan 2025",
+  );
+  assert.equal(rangeLabel("2025-06-12", "2025-06-12"), "12 Jun 2025");
+  assert.equal(rangeLabel("", ""), "");
 });

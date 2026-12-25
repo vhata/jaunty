@@ -87,7 +87,9 @@ p b {
   stroke-width: 1.9;
 }
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -325,6 +327,49 @@ article h3 small {
   border-radius: 0;
   margin-top: 12px;
 }
+.trip h3 {
+  display: block;
+}
+.trip h3 small {
+  display: block;
+  margin-top: 5px;
+}
+article h4 {
+  margin: 18px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+article h4 + .leg {
+  margin-top: 8px;
+}
+.leg + .leg {
+  margin-top: 0;
+}
+.plan strong {
+  font-size: 17px;
+  font-weight: 650;
+}
+.plan strong .lucide {
+  color: var(--rust);
+}
+.when {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  background: #e2efdf;
+  color: #1c5a4e;
+}
+.when.now {
+  background: var(--rust);
+  color: white;
+}
 .leg small,
 .option small {
   margin-top: 5px;
@@ -410,6 +455,23 @@ input {
   font-size: 16px;
   height: 46px;
   font-weight: 500;
+}
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #a6b3ae;
+  border-radius: 8px;
+  background: white;
+  padding: 10px;
+  font-size: 16px;
+  font-weight: 500;
+}
+select {
+  height: 46px;
+}
+textarea {
+  resize: vertical;
 }
 input[list="airports"] {
   text-transform: uppercase;

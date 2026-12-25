@@ -18,9 +18,13 @@ Choose **Try the sample** for the Lisbon rebooking exercise. Check the afternoon
 **Exit sample** discards the example. See [the design note](DESIGN.md)
 for the full scenario.
 
+Choose **Add a plan** to put a stay, a car, a train or an activity on a
+trip. Give it the same trip name as the flights it belongs with. The
+sample log's **Overview** shows two trips with plans.
+
 To exercise persistence, use **Import CSV** and select all three files in
 `examples/` in a fresh browser profile. Reload and import them again.
-The log lives in local storage for this browser profile and site address,
+Flights and plans live in local storage for this browser profile and site address,
 including its port. Clearing browser data removes it. Export CSV saves
 confirmed flights and trip names only. Keep original files separately.
 

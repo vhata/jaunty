@@ -151,7 +151,8 @@ test("source labels stay private and decisions survive corrections", async ({
   await click(page, "Save changes");
   await upload(page, paths);
   await expect(page.locator("article")).toContainText("Private name");
-  await expect(page.locator(".leg")).toContainText("15 Aug 2024");
+  await expect(page.locator("article h3")).toContainText("15 Aug 2024");
+  await expect(page.locator("article h4")).toHaveText("Thu 15 Aug");
   await click(page, "Recap");
   await expect(page.locator(".poster")).not.toContainText(
     /Work|Holiday|Private name|csv|JT101/,
@@ -341,4 +342,107 @@ test("navigate the footprint at 320px using only the keyboard", async ({
   await expect(page.getByRole("combobox", { name: "Trip" })).toBeFocused();
   await expect(page.locator(".atlas .route")).toHaveCount(5);
   await capture(page, info, "narrow");
+});
+
+test("plan a trip around its flights, then edit, reload and remove", async ({
+  page,
+}, info) => {
+  await page.clock.setFixedTime(new Date("2025-06-13T12:00:00"));
+  const addPlan = async (kind, title, start, extra = {}) => {
+    await click(page, "Add a plan");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Type").selectOption(kind);
+    await dialog.getByLabel("Name", { exact: true }).fill(title);
+    await dialog.getByLabel("Starts").fill(start);
+    for (const [label, value] of Object.entries(extra))
+      await dialog.getByLabel(label, { exact: true }).fill(value);
+    await dialog.getByLabel("Trip name").fill("Lisbon weekend");
+    return dialog;
+  };
+  // A plan alone is enough to leave the welcome page.
+  const first = await addPlan("stay", "Casa <Miradouro>", "2025-06-12", {
+    Ends: "2025-06-11",
+    "Place or address": "Alfama, Lisbon",
+  });
+  await click(page, "Add to trip");
+  await expect(first.getByRole("alert")).toContainText("before it starts");
+  await first.getByLabel("Ends").fill("2025-06-15");
+  await capture(page, info, "plan-form");
+  await click(page, "Add to trip");
+  await expect(page.getByRole("status")).toContainText("Plan added");
+  await addPlan("activity", "Fado night", "2025-06-13");
+  await page.getByRole("dialog").getByLabel("Local time").first().fill("20:30");
+  await click(page, "Add to trip");
+  await click(page, "Add a flight");
+  await page.getByLabel("From", { exact: true }).fill("LHR");
+  await page.getByLabel("To", { exact: true }).fill("LIS");
+  await page.getByLabel("Departure date").fill("2025-06-12");
+  await page.getByLabel("Trip name").fill("Lisbon weekend");
+  await click(page, "Add as flown");
+
+  const trip = page.locator("article");
+  await expect(trip).toHaveCount(1);
+  await expect(trip.locator("h3")).toContainText("Lisbon weekend");
+  await expect(trip.locator("h3")).toContainText("Now");
+  await expect(trip.locator("h3")).toContainText("1 flight · 2 plans");
+  await expect(trip.locator("h4")).toHaveText([
+    "Thu 12 Jun",
+    "Fri 13 Jun",
+    "Sun 15 Jun",
+  ]);
+  await expect(trip.locator(".leg")).toHaveCount(4);
+  await expect(trip.locator(".plan").first()).toContainText("Check in");
+  await expect(trip.locator(".plan").last()).toContainText("Check out");
+  await expect(trip).toContainText("Casa <Miradouro>");
+  await capture(page, info, "itinerary");
+
+  // Plans never reach the recap or the flight export.
+  await click(page, "Recap");
+  await expect(page.locator(".poster")).toContainText("1 flight");
+  await expect(page.locator(".poster")).not.toContainText("Casa");
+  await click(page, "Overview");
+
+  await page.reload();
+  await expect(trip.locator(".plan")).toHaveCount(3);
+  await trip.locator(".plan", { hasText: "Fado" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Fado, late show");
+  await click(page, "Save changes");
+  await expect(trip).toContainText("Fado, late show");
+  await trip.locator(".plan").first().click();
+  await click(page, "Remove");
+  await expect(page.getByRole("status")).toContainText("Plan removed");
+  await expect(trip.locator(".plan")).toHaveCount(1);
+  await expect(trip.locator("h3")).toContainText("1 flight · 1 plan");
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem("jaunty.plans.v1")).length,
+    ),
+  ).toBe(1);
+});
+
+test("an upcoming booking joins its trip before it counts as flown", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2025-06-01T12:00:00"));
+  await upload(page, [
+    {
+      name: "next.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "from,to,date,time,number,trip\nLHR,LIS,2025-06-12,13:45,JT207,Lisbon weekend\n",
+      ),
+    },
+  ]);
+  await click(page, "Decide later");
+  const trip = page.locator("article");
+  await expect(trip.locator("h3")).toContainText("Upcoming");
+  await expect(trip.locator(".leg")).toContainText("Booked, not yet confirmed");
+  await expect(page.locator(".route")).toHaveCount(0);
+  await click(page, "Recap");
+  await expect(page.locator(".poster")).toContainText("0 flights");
+  // Once the day has passed an unanswered booking leaves the timeline.
+  await page.clock.setFixedTime(new Date("2025-06-13T12:00:00"));
+  await click(page, "Overview");
+  await expect(trip).toHaveCount(0);
+  await expect(page.locator(".banner")).toContainText("1 route to review");
 });

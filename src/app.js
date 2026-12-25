@@ -19,6 +19,13 @@ import {
   RotateCcw,
   ChevronRight,
   Earth,
+  BedDouble,
+  Car,
+  TrainFront,
+  Ticket,
+  MapPin,
+  CalendarPlus,
+  Trash2,
 } from "lucide";
 import {
   airports,
@@ -31,10 +38,18 @@ import {
   recap,
   csv,
 } from "./history.js";
-import { escape, count, dateLabel } from "./format.js";
+import {
+  escape,
+  count,
+  dateLabel,
+  dayLabel,
+  rangeLabel,
+  today,
+} from "./format.js";
+import { kinds, plan, manualPlan, itinerary } from "./plans.js";
 import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
-import { sampleHistory } from "./sample.js";
+import { sampleHistory, samplePlans } from "./sample.js";
 import { routeMap } from "./map.js";
 
 const samples = import.meta.glob(
@@ -53,8 +68,11 @@ const app = document.querySelector("#app");
 const dialog = document.querySelector("dialog");
 const notice = document.querySelector("#notice");
 const storageKey = "jaunty.v1";
+const plansKey = "jaunty.plans.v1";
 let saved;
+let savedPlans;
 let history = [];
+let plans = [];
 let demo = null;
 let view = "log";
 let selection = initialFilters();
@@ -77,6 +95,13 @@ const icons = () =>
       RotateCcw,
       ChevronRight,
       Earth,
+      BedDouble,
+      Car,
+      TrainFront,
+      Ticket,
+      MapPin,
+      CalendarPlus,
+      Trash2,
     },
   });
 const icon = (name) => `<i data-lucide="${name}"></i>`;
@@ -96,15 +121,25 @@ function notify(message) {
   timer = setTimeout(() => (notice.textContent = ""), 4800);
 }
 
-function save(next, message, tab = "log") {
+function save(next, message, tab = "log", nextPlans = plans) {
   if (!demo) {
-    if (localStorage.getItem(storageKey) !== saved)
+    if (
+      localStorage.getItem(storageKey) !== saved ||
+      localStorage.getItem(plansKey) !== savedPlans
+    )
       throw Error("Your log changed in another tab. Reload before editing.");
     const json = JSON.stringify(next);
     localStorage.setItem(storageKey, json);
     saved = json;
+    if (nextPlans !== plans) {
+      // Leave no empty key behind once the last plan is cleared.
+      savedPlans = nextPlans.length ? JSON.stringify(nextPlans) : null;
+      if (savedPlans) localStorage.setItem(plansKey, savedPlans);
+      else localStorage.removeItem(plansKey);
+    }
   }
   history = next;
+  plans = nextPlans;
   selection = { ...initialFilters(), unit: selection.unit };
   view = tab;
   dialog.close();
@@ -135,6 +170,7 @@ function modal(title, body, onSubmit) {
 
 function actions() {
   return `<div class="buttons"><button class="primary" data-action="add">${icon("plus")} Add a flight</button>
+  <button data-action="add-plan">${icon("calendar-plus")} Add a plan</button>
   <button data-action="import">${icon("upload")} Import CSV</button></div>`;
 }
 
@@ -159,19 +195,45 @@ function welcome() {
   </section>`;
 }
 
+const planIcons = {
+  stay: "bed-double",
+  car: "car",
+  rail: "train-front",
+  activity: "ticket",
+  other: "map-pin",
+};
+const moments = {
+  stay: ["Check in", "Check out"],
+  car: ["Pick up", "Return"],
+};
+function item(i) {
+  if (i.type === "flight") {
+    const f = i.flight;
+    return `<button class="leg" data-action="${i.booked ? "review" : "edit"}" data-id="${i.id}"><span><strong>${route(f)}</strong><small>${[i.booked ? "Booked, not yet confirmed" : "", f.time, f.number].filter(Boolean).join(" · ") || "Flight"}</small></span>${icon("pencil")}</button>`;
+  }
+  const p = i.plan;
+  const label = moments[p.kind]?.[i.moment === "end" ? 1 : 0];
+  const ends =
+    i.moment === "start" && p.end === p.start && p.endTime
+      ? "until " + p.endTime
+      : "";
+  return `<button class="leg plan" data-action="plan" data-id="${i.id}"><span><strong>${icon(planIcons[p.kind])} ${escape(p.title)}</strong><small>${[label || (i.moment === "end" ? "Ends" : kinds[p.kind]), i.time, ends, escape(p.place)].filter(Boolean).join(" · ")}</small></span>${icon("pencil")}</button>`;
+}
+
 function log(summary, groups) {
-  const { flown, trips, codes } = summary;
+  const { flown, codes } = summary;
   const open = groups.filter(pending);
+  const trips = itinerary(history, plans, today());
+  const badge = { now: "Now", upcoming: "Upcoming" };
   return `${open.length ? `<button class="banner" data-action="review" data-id="${open[0][0].id}"><span>${icon("file-text")} ${count(open.length, "route")} to review</span> Review now ${icon("arrow-right")}</button>` : ""}
   <section class="dashboard"><div><h2>Trips</h2>
-  ${!flown.length ? "<p>Confirmed flights will appear here. Only flights you mark as flown count toward your recap.</p>" : ""}
-  ${[...trips]
+  ${!trips.length ? "<p>Confirmed flights and your plans will appear here. Only flights you mark as flown count toward your recap.</p>" : ""}
+  ${trips
     .map(
-      ([
-        name,
-        entries,
-      ]) => `<article><h3>${escape(name) || "Ungrouped"} <small>${count(entries.length, "flight")}</small></h3>
-    ${entries.map(({ id, flight: f }) => `<button class="leg" data-action="edit" data-id="${id}"><span><strong>${route(f)}</strong><small>${[dateLabel(f.date), f.time, f.number].filter(Boolean).join(" · ")}</small></span>${icon("pencil")}</button>`).join("")}</article>`,
+      (
+        trip,
+      ) => `<article class="trip"><h3><span>${escape(trip.name) || "Ungrouped"}${badge[trip.when] ? ` <b class="when ${trip.when}">${badge[trip.when]}</b>` : ""}</span> <small>${[rangeLabel(trip.start, trip.end), trip.flights ? count(trip.flights, "flight") : "", trip.plans ? count(trip.plans, "plan") : ""].filter(Boolean).join(" · ")}</small></h3>
+    ${trip.days.map((day) => `<h4>${dayLabel(day.date)}</h4>${day.items.map(item).join("")}`).join("")}</article>`,
     )
     .join("")}
   </div><aside><div class="row"><h2>Route map</h2><small>${count(flown.length, "flight")} · ${count(codes.size, "airport")}</small></div>${routeMap(summary)}</aside></section>
@@ -203,10 +265,11 @@ function poster(summary) {
 function render() {
   const groups = reviewGroups(history);
   const summary = recap(history);
-  app.innerHTML = history.length
-    ? `
+  app.innerHTML =
+    history.length || plans.length
+      ? `
   ${demo ? `<div class="sample row"><b>${demo === "diary" ? "Sample log" : "Sample trip"} · Unsaved</b><div class="buttons">${demo === "lisbon" ? `<button data-action="replay">${icon("rotate-ccw")} Reimport sample</button>` : ""}<button data-action="exit">Exit sample</button></div></div>` : ""}
-  <div class="row title"><h1>Flight log</h1>${demo ? "" : actions()}</div>
+  <div class="row title"><h1>Trips and flights</h1>${demo ? "" : actions()}</div>
   <nav>${[
     ["log", "Overview"],
     ["footprint", "Footprint"],
@@ -220,7 +283,7 @@ function render() {
     .join("")}</nav>
   ${view === "log" ? log(summary, groups) : view === "records" ? records(groups) : view === "footprint" ? explore(summary, selection) : poster(summary)}
   `
-    : welcome();
+      : welcome();
   icons();
 }
 
@@ -264,8 +327,60 @@ function edit(entry) {
   }
 }
 
+function editPlan(entry) {
+  const p = entry?.plan || {};
+  const field = (name, label, type = "text", extra = "") =>
+    `<label>${label}<input name="${name}" type="${type}" value="${escape(p[name] || "")}" ${extra}></label>`;
+  modal(
+    entry ? "Edit plan" : "Add a plan",
+    `
+    <p>${entry ? "Update this plan or take it off the trip." : "Add a stay, a car, a train or anything else on the trip. Only a name and start date are required."}</p>
+    <div class="pair"><label>Type<select name="kind">${Object.entries(kinds)
+      .map(
+        ([id, name]) =>
+          `<option value="${id}" ${id === p.kind ? "selected" : ""}>${name}</option>`,
+      )
+      .join(
+        "",
+      )}</select></label>${field("title", "Name", "text", 'required maxlength="120" placeholder="Casa do Miradouro"')}</div>
+    ${field("place", "Place or address", "text", 'maxlength="160" placeholder="Alfama, Lisbon"')}
+    <div class="pair">${field("start", "Starts", "date", "required")}${field("startTime", "Local time", "time")}</div>
+    <div class="pair">${field("end", "Ends", "date")}${field("endTime", "Local time", "time")}</div>
+    ${field("reference", "Booking reference", "text", 'maxlength="40" autocomplete="off"')}
+    ${field("trip", "Trip name", "text", 'placeholder="Lisbon weekend" maxlength="80" list="trips"')}${tripOptions()}
+    <label>Notes<textarea name="notes" maxlength="2000" rows="3">${escape(p.notes || "")}</textarea></label>
+    <div class="buttons"><button class="primary" type="submit">${icon("check")} ${entry ? "Save changes" : "Add to trip"}</button>
+    ${entry ? `<button type="button" data-action="remove-plan" data-id="${entry.id}">${icon("trash-2")} Remove</button>` : ""}</div>`,
+    (fields) => {
+      const input = Object.fromEntries(fields);
+      const next = entry
+        ? plans.map((e) => (e === entry ? { ...e, plan: plan(input) } : e))
+        : [...plans, manualPlan(input)];
+      save(history, entry ? "Plan updated." : "Plan added.", "log", next);
+    },
+  );
+}
+
+// A plan that came from a file stays as removed evidence so a reimport
+// cannot bring it back. One entered by hand has nothing to keep.
+function removePlan(entry) {
+  save(
+    history,
+    "Plan removed.",
+    "log",
+    entry.sources.length
+      ? plans.map((e) => (e === entry ? { ...e, status: "removed" } : e))
+      : plans.filter((e) => e !== entry),
+  );
+}
+
 function tripOptions() {
-  return `<datalist id="trips">${[...recap(history).trips.keys()]
+  return `<datalist id="trips">${[
+    ...new Set([
+      ...recap(history).trips.keys(),
+      ...plans.filter((e) => e.status === "kept").map((e) => e.plan.trip),
+    ]),
+  ]
     .filter(Boolean)
     .map((t) => `<option value="${escape(t)}"></option>`)
     .join("")}</datalist>`;
@@ -374,11 +489,11 @@ function download() {
 function help() {
   modal(
     "On this device",
-    `<p>Jaunty saves your flights, decisions and source filenames in this browser on this device. Anyone using this browser profile can see them. Clearing site data removes them.</p>
+    `<p>Jaunty saves your flights, plans, decisions and source filenames in this browser on this device. Anyone using this browser profile can see them. Clearing site data removes them.</p>
   <p>The sample runs separately and disappears when you exit. No accounts or passwords are needed.</p>
   <p>Export CSV saves your confirmed flights and trip names. It leaves out source records and decisions. Print your recap to share just the map, airports and counts.</p>
   <small>Airport names, coordinates and regions adapted from <a href="https://airportdata.dev/" rel="noreferrer">Airport Data JS by Aashish Vivekanand</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>).</small>
-  ${history.length && !demo ? '<button data-action="clear" type="button">Clear local history…</button>' : ""}`,
+  ${(history.length || plans.length) && !demo ? '<button data-action="clear" type="button">Clear local history…</button>' : ""}`,
   );
 }
 
@@ -396,6 +511,12 @@ document.addEventListener("click", (event) => {
   switch (action) {
     case "add":
       return edit();
+    case "add-plan":
+      return editPlan();
+    case "plan":
+      return editPlan(plans.find((e) => e.id === id));
+    case "remove-plan":
+      return removePlan(plans.find((e) => e.id === id));
     case "edit":
       return edit(history.find((e) => e.id === id));
     case "review":
@@ -410,14 +531,15 @@ document.addEventListener("click", (event) => {
       dialog.close();
       return modal(
         "Clear local history?",
-        `<p>This removes all flights, bookings and decisions from this browser. This cannot be undone.</p><button type="submit">Clear everything</button>`,
-        () => save([], "Local history cleared."),
+        `<p>This removes all flights, plans, bookings and decisions from this browser. This cannot be undone.</p><button type="submit">Clear everything</button>`,
+        () => save([], "Local history cleared.", "log", []),
       );
     case "import":
       return importFiles();
     case "diary":
       demo = "diary";
       history = sampleHistory();
+      plans = samplePlans();
       view = "footprint";
       render();
       app.querySelector("nav [aria-current]").focus();
@@ -455,6 +577,8 @@ document.addEventListener("click", (event) => {
 try {
   saved = localStorage.getItem(storageKey);
   history = JSON.parse(saved ?? "[]");
+  savedPlans = localStorage.getItem(plansKey);
+  plans = JSON.parse(savedPlans ?? "[]");
   render();
 } catch (error) {
   app.textContent =
