@@ -84,8 +84,12 @@ test("back up, open on a second device, and settle a conflict", async ({
   await click(second, "Load latest copy");
   // The copy is gone. The second device keeps its log and its key, is
   // told what happened and may start again. Nothing uploads by itself.
-  await expect(second.locator("#notice")).toContainText("deleted");
   const again = second.getByRole("dialog");
+  await expect(again.locator(".caution")).toContainText(
+    "deleted on another device",
+  );
+  await expect(again).toContainText("a new backup will use it");
+  await second.screenshot({ path: ".evidence/workers-recovery.png" });
   await expect(again.getByRole("button", { name: "Back up now" })).toHaveCount(
     0,
   );

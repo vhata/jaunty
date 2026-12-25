@@ -42,6 +42,18 @@ the commit message. Git keeps the history.
   an expiry inside six months of a trip's end shows on that trip and
   that the document number never leaves the device unencrypted.
 
+- `workers-suite-flake` — **Find why the in-flight delete test sometimes
+  times out.** In `worker/app.pw.js`, "a link made in another tab while a
+  delete is in flight stays manageable" failed twice in about thirty
+  full runs of `npm run test:cloudflare` on 24 December 2026, both times
+  waiting 30 seconds for the Shared links button after a reload, and
+  passed in every run of that test alone. It may be load from other
+  suites running at once or a real race that loses the access key.
+  Start by turning on Playwright traces for failures in
+  `worker/playwright.config.js` and repeating the suite under load.
+  Finished when the cause is named and either fixed or shown to be the
+  test's own timing.
+
 ## Blocked
 
 - `traveler-walkthrough` — **Find out whether a traveler can explain and

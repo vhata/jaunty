@@ -152,12 +152,12 @@ async function restore(app, entered) {
   );
 }
 
-export function backup(app) {
+export function backup(app, lead = "") {
   const state = read();
   if (!state.at)
     return app.modal(
       "Back up and move",
-      `<p>Keep a copy you can open on another phone or computer. Jaunty encrypts your log in this browser with an access key that only you hold, so the copy cannot be read without it.</p>
+      `${lead ? `<p class="caution">${lead}</p>` : ""}<p>Keep a copy you can open on another phone or computer. Jaunty encrypts your log in this browser with an access key that only you hold, so the copy cannot be read without it.</p>
       <p>No account, email or password is involved.${state.key ? " This device already has an access key from earlier, and a new backup will use it." : ""}</p>
       <div class="buttons"><button class="primary" type="submit" value="create">${app.icon("cloud-upload")} Create a backup</button>
       <button type="submit" value="restore">${app.icon("key-round")} I have an access key</button></div>`,
@@ -226,10 +226,10 @@ export function backup(app) {
             // The copy was deleted elsewhere. Keep the log and the key,
             // which may still control shared links, and upload nothing.
             merge(key, ({ at, version: gone, ...rest }) => rest);
-            app.notify(
-              "That backup was deleted on another device. Your log here is unchanged.",
+            return backup(
+              app,
+              "That backup was deleted on another device. Your log here is unchanged, and nothing has been uploaded.",
             );
-            return backup(app);
           }
         case "show":
           return showKey(app, key, "Enter this key on another device.");
