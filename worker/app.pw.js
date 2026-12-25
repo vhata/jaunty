@@ -211,3 +211,70 @@ test("a device that opened the backup sees and guards links shared elsewhere", a
   ).toBeVisible();
   await context.close();
 });
+
+test("an unanswered share lookup stops a key switch and a delete", async ({
+  page,
+  browser,
+}) => {
+  // Another device holds a backup under its own key.
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await lisbon(other);
+  await openBackup(other);
+  await click(other, "Create a backup");
+  const otherKey = await other
+    .getByRole("dialog")
+    .getByLabel("Access key")
+    .inputValue();
+  await context.close();
+
+  // This device shares a trip and has no backup.
+  await lisbon(page);
+  await page.getByRole("button", { name: "Share Lisbon weekend" }).click();
+  await click(page, "Create link");
+  await click(page, "Done");
+  const held = await page.evaluate(() =>
+    localStorage.getItem("jaunty.sync.v1"),
+  );
+  const refuse = (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          status: 429,
+          contentType: "application/json",
+          body: '{"status":429}',
+        })
+      : route.continue();
+  await page.route("**/api/share", refuse);
+  await openBackup(page);
+  await click(page, "I have an access key");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Access key").fill(otherKey);
+  await click(page, "Load backup");
+  await expect(dialog.getByRole("alert")).toContainText("Too many requests");
+  expect(
+    await page.evaluate(() => localStorage.getItem("jaunty.sync.v1")),
+  ).toBe(held);
+  await page.unroute("**/api/share", refuse);
+  await page.keyboard.press("Escape");
+
+  // With a backup in place, a delete also waits for the lookup.
+  await openBackup(page);
+  await click(page, "Create a backup");
+  await click(page, "I have saved it");
+  const backed = await page.evaluate(() =>
+    localStorage.getItem("jaunty.sync.v1"),
+  );
+  await page.route("**/api/share", refuse);
+  await openBackup(page);
+  await click(page, "Delete backup…");
+  await click(page, "Delete backup");
+  await expect(dialog.getByRole("alert")).toContainText("Too many requests");
+  expect(
+    await page.evaluate(() => localStorage.getItem("jaunty.sync.v1")),
+  ).toBe(backed);
+  await page.unroute("**/api/share", refuse);
+  await page.keyboard.press("Escape");
+  await openBackup(page);
+  await click(page, "Back up now");
+  await expect(page.locator("#notice")).toContainText("Backed up");
+});

@@ -58,6 +58,11 @@ function guard(app, shown) {
 async function reconcile(state) {
   if (!state.key) return state;
   const live = await currentShare(state.key);
+  // The answer took time. Write only if nothing moved meanwhile.
+  if (JSON.stringify(read()) !== JSON.stringify(state))
+    throw Error(
+      "Backup or sharing changed in another tab. Close this and open it again.",
+    );
   const { shared, ...rest } = state;
   const next = !live
     ? rest
@@ -95,10 +100,10 @@ async function restore(app, entered) {
   const key = entered.trim().toLowerCase();
   const { history, plans, version } = await load(key);
   const before = read();
+  // Switching keys abandons whatever the old key shares. If the server
+  // cannot say what that is, refuse instead of assuming nothing.
   const live =
-    before.key && before.key !== key
-      ? await currentShare(before.key).catch(() => null)
-      : null;
+    before.key && before.key !== key ? await currentShare(before.key) : null;
   const apply = async () => {
     guard(app, before);
     if (live) await revoke(before.key, live.url);
@@ -189,13 +194,11 @@ export function backup(app) {
             <div class="buttons"><button type="submit">Delete backup</button><button type="button" data-action="close">Keep it</button></div>`,
             async () => {
               guard(app, state);
+              // Learn first whether this key still controls shared links.
+              // If that cannot be known, delete nothing and keep the key.
+              const known = await reconcile(state);
               await erase(key, version);
-              // Keep the key while it still controls shared links.
-              const {
-                at,
-                version: gone,
-                ...rest
-              } = await reconcile(read()).catch(() => read());
+              const { at, version: gone, ...rest } = known;
               write(rest.shared ? rest : {});
               app.close();
               app.notify("Backup deleted.");
