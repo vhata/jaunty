@@ -66,11 +66,16 @@ async function api(token, path, method, data) {
     const messages = {
       400: "Check your itinerary dates, times and titles before trying again.",
       404: "No backup found for this access key.",
-      409: "The backup changed. Load the latest copy before saving or deleting.",
+      409:
+        path === "share"
+          ? "The shared link changed on another device. Check the current link before trying again."
+          : "The backup changed. Load the latest copy before saving or deleting.",
       413: "This copy is too large. Keep the original files on this device.",
       429: "Too many requests. Wait a minute and try again.",
     };
-    throw Error(messages[response.status] || unavailable);
+    throw Object.assign(Error(messages[response.status] || unavailable), {
+      status: response.status,
+    });
   }
   return response.json();
 }
@@ -188,19 +193,40 @@ export async function erase(key, version) {
   await api(token, "backup", "DELETE", { version });
 }
 
-export async function share(key, items) {
-  const { token } = await credentials(key);
-  const { token: link } = await api(
-    token,
-    "share",
-    "PUT",
-    items.map(({ id, title, date, time }) => ({ id, title, date, time })),
-  );
-  const url = new URL("/trip/" + link, location.origin).href;
+function links({ token }) {
+  if (!token) return null;
+  const url = new URL("/trip/" + token, location.origin).href;
   return { url, calendar: url + ".ics" };
 }
 
-export async function revoke(key) {
+function linkId(url) {
+  const prefix = location.origin + "/trip/";
+  if (typeof url !== "string" || !url.startsWith(prefix))
+    throw Error("Check the current shared link.");
+  return url.slice(prefix.length);
+}
+
+export async function currentShare(key) {
   const { token } = await credentials(key);
-  await api(token, "share", "DELETE");
+  return links(await api(token, "share", "GET"));
+}
+
+export async function share(key, items, currentUrl = null) {
+  const { token } = await credentials(key);
+  return links(
+    await api(token, "share", "PUT", {
+      current: currentUrl === null ? null : linkId(currentUrl),
+      items: items.map(({ id, title, date, time }) => ({
+        id,
+        title,
+        date,
+        time,
+      })),
+    }),
+  );
+}
+
+export async function revoke(key, currentUrl) {
+  const { token } = await credentials(key);
+  await api(token, "share", "DELETE", { current: linkId(currentUrl) });
 }

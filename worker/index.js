@@ -78,31 +78,43 @@ async function backup(request, db, owner) {
 }
 
 async function publish(request, db, owner) {
-  if (request.method === "DELETE") {
-    await db
-      .prepare("DELETE FROM itineraries WHERE owner = ?")
+  if (request.method === "GET") {
+    const link = await db
+      .prepare("SELECT token FROM itineraries WHERE owner = ?")
       .bind(owner)
-      .run();
-    return json({});
+      .first();
+    return json(link || { token: null });
   }
-  const items = publicItems(await body(request, 250000));
+  const input = await body(request, 250000);
+  const current = input?.current;
+  if (current !== null && typeof current !== "string") return error(400);
+  if (request.method === "DELETE") {
+    const result = await db
+      .prepare("DELETE FROM itineraries WHERE owner = ? AND token = ?")
+      .bind(owner, current)
+      .run();
+    return result.meta.changes ? json({}) : error(409);
+  }
+  const items = publicItems(input.items);
   if (!items) return error(400);
-  const row = await db
-    .prepare(
-      `
-    INSERT INTO itineraries (owner, token, items, updated) VALUES (?,?,?,?)
-    ON CONFLICT(owner) DO UPDATE SET
-      items = excluded.items, updated = excluded.updated, revision = revision + 1
-    RETURNING token`,
-    )
-    .bind(
-      owner,
-      crypto.randomUUID(),
-      JSON.stringify(items),
-      new Date().toISOString(),
-    )
-    .first();
-  return json(row);
+  // A new device may know the owner's key without knowing who already
+  // has the link. Only replace a link the traveler has seen.
+  const updated = new Date().toISOString();
+  const text = JSON.stringify(items);
+  const statement =
+    current === null
+      ? db
+          .prepare(
+            "INSERT INTO itineraries (owner,token,items,updated) VALUES (?,?,?,?) ON CONFLICT DO NOTHING RETURNING token",
+          )
+          .bind(owner, crypto.randomUUID(), text, updated)
+      : db
+          .prepare(
+            "UPDATE itineraries SET items = ?, updated = ?, revision = revision + 1 WHERE owner = ? AND token = ? RETURNING token",
+          )
+          .bind(text, updated, owner, current);
+  const row = await statement.first();
+  return row ? json(row) : error(409);
 }
 
 async function visit(db, token, feed) {
@@ -131,11 +143,7 @@ async function route(request, env) {
   if (shared && request.method === "GET")
     return visit(env.DB, shared[1], shared[2]);
   if (!["/api/backup", "/api/share"].includes(url.pathname)) return error(404);
-  if (
-    !["GET", "PUT", "DELETE"].includes(request.method) ||
-    (url.pathname === "/api/share" && request.method === "GET")
-  )
-    return error(405);
+  if (!["GET", "PUT", "DELETE"].includes(request.method)) return error(405);
   const origin = request.headers.get("Origin");
   if (origin && origin !== url.origin) return error(403);
   const auth = request.headers.get("Authorization");

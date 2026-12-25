@@ -147,20 +147,55 @@ test("only explicitly selected fields reach the share page and calendar, both re
   await guest.screenshot({ path: ".evidence/workers-trip.png" });
   await guest.setViewportSize({ width: 1100, height: 800 });
   await guest.screenshot({ path: ".evidence/workers-trip-wide.png" });
-  items[0].time = "14:00";
-  expect(await page.evaluate((data) => sync.share(key, data), items)).toEqual(
-    links,
+  // Sharing alone creates no backup. Deleting a later backup keeps the
+  // current link alive until its owner explicitly revokes it.
+  await expect(page.evaluate(() => sync.load(key))).rejects.toThrow(
+    /No backup/,
   );
+  await page.evaluate(async () => {
+    const version = await sync.save(key, { history: [], plans: [] });
+    await sync.erase(key, version);
+  });
+  await expect(page.evaluate(() => sync.load(key))).rejects.toThrow(
+    /No backup/,
+  );
+  expect((await request.get(links.url)).status()).toBe(200);
+  // Simulate another device that has never seen the active link.
+  items[0].time = "14:00";
+  await expect(
+    page.evaluate((data) => sync.share(key, data), items),
+  ).rejects.toThrow(/link changed/);
+  expect(await page.evaluate(() => sync.currentShare(key))).toEqual(links);
+  expect(
+    await page.evaluate(() => sync.currentShare(sync.newKey())),
+  ).toBeNull();
+  expect(
+    await page.evaluate(({ items, url }) => sync.share(key, items, url), {
+      items,
+      url: links.url,
+    }),
+  ).toEqual(links);
   const feed = await request.get(links.calendar);
   expect(feed.headers()["content-type"]).toContain("text/calendar");
   expect(await feed.text()).toContain("DTSTART:20250612T140000");
   expect(await feed.text()).not.toContain("private");
-  await page.evaluate(() => sync.revoke(key));
+  await page.evaluate((url) => sync.revoke(key, url), links.url);
+  expect(await page.evaluate(() => sync.currentShare(key))).toBeNull();
   for (const url of Object.values(links))
     expect((await request.get(url)).status()).toBe(404);
   const fresh = await page.evaluate((data) => sync.share(key, data), items);
   expect(fresh.url).not.toBe(links.url);
-  await page.evaluate(() => sync.revoke(key));
+  await expect(
+    page.evaluate(({ items, url }) => sync.share(key, items, url), {
+      items,
+      url: links.url,
+    }),
+  ).rejects.toThrow(/link changed/);
+  await expect(
+    page.evaluate((url) => sync.revoke(key, url), links.url),
+  ).rejects.toThrow(/link changed/);
+  expect(await page.evaluate(() => sync.currentShare(key))).toEqual(fresh);
+  await page.evaluate((url) => sync.revoke(key, url), fresh.url);
 });
 
 test("reject missing credentials, cross-origin writes and invalid public items", async ({

@@ -44,8 +44,9 @@ handles the API and shared links and returns 404 for anything else.
   Browser storage and an unlocked device still need protection.
 - Sharing sends up to 500 dated entries in readable form. Check titles for
   personal details. Anyone with either link can read the itinerary and
-  derive the other link. Sharing again updates the same audience. Revoke
-  before switching audiences. Deleting a backup leaves shared links active.
+  derive the other link. Updating an existing link keeps its audience.
+  Check the current link on a new device before updating or revoking it.
+  Revoke before switching audiences. Deleting a backup leaves shared links active.
   Revocation stops future reads, though calendar services and recipients
   can retain copies. Treat request logs containing link paths as private.
 - The calendar uses [floating local times](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.5)
