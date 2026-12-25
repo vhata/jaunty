@@ -1,5 +1,11 @@
 # Run Jaunty on Cloudflare Workers
 
+Use the project’s pinned [Wrangler](https://developers.cloudflare.com/workers/wrangler/)
+for both local checks and release commands. Running `npm ci` installs it.
+The CLI may recommend Cloudflare’s newer `cf` tool. These commands use
+the version of Wrangler tested with this configuration and require no
+global CLI installation.
+
 ## Local checks
 
 Use the [development prerequisites](DEVELOPMENT.md), including Chrome
