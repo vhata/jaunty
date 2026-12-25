@@ -4,3 +4,6 @@ dist/
 .worktrees/
 .DS_Store
 src/airports.generated.js
+.wrangler/
+.dev.vars*
+.env*
