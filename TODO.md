@@ -39,3 +39,16 @@ the commit message. Git keeps the history.
   a missed flight still needs a decision and a trip with several events
   keeps them together.
   - Blocked by a public schema or a sample export of the native format.
+
+- `hosted-verification` — **Verify sync, sharing and abuse limits on a
+  real deployment.** Local D1 and a per-location rate limit cannot show
+  how the hosted site behaves. Start from
+  [the Cloudflare guide](docs/CLOUDFLARE.md) and `worker/index.js`. On a
+  real HTTPS deployment with fictional data, check the effective host,
+  billing and usage alerts, traffic controls, a restore and a conflict
+  between two browser profiles, a calendar subscription and its
+  revocation.
+  - Source: the mission and the owner's offer to run Cloudflare commands,
+    24 December 2026.
+  - Blocked by the owner's choice of account, budget, retention and
+    access policy, and approval to release.

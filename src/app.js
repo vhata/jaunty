@@ -130,14 +130,30 @@ function save(next, message, tab = "log", nextPlans = plans) {
     )
       throw Error("Your log changed in another tab. Reload before editing.");
     const json = JSON.stringify(next);
-    localStorage.setItem(storageKey, json);
-    saved = json;
-    if (nextPlans !== plans) {
-      // Leave no empty key behind once the last plan is cleared.
-      savedPlans = nextPlans.length ? JSON.stringify(nextPlans) : null;
-      if (savedPlans) localStorage.setItem(plansKey, savedPlans);
-      else localStorage.removeItem(plansKey);
+    // Leave no empty key behind once the last plan is cleared.
+    const plansJson = nextPlans.length ? JSON.stringify(nextPlans) : null;
+    const put = (key, value) =>
+      value === null
+        ? localStorage.removeItem(key)
+        : localStorage.setItem(key, value);
+    // Flights and plans change together or not at all. Put back the
+    // old values if either write fails, such as when storage is full.
+    try {
+      put(storageKey, json);
+      put(plansKey, plansJson);
+    } catch {
+      try {
+        put(storageKey, saved);
+        put(plansKey, savedPlans);
+      } catch {
+        // The reload check below reports what storage now holds.
+      }
+      throw Error(
+        "Your change could not be saved. Browser storage may be full. Nothing was changed.",
+      );
     }
+    saved = json;
+    savedPlans = plansJson;
   }
   history = next;
   plans = nextPlans;

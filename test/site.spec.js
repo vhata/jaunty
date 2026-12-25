@@ -495,3 +495,41 @@ test("bring a Flighty log and a TripIt export, reading warnings first", async ({
   await expect(dialog).toContainText("Which flights did you take?");
   await expect(page.getByRole("status")).toContainText("1 source record added");
 });
+
+test("a failed write leaves the log as it was and a retry succeeds", async ({
+  page,
+}) => {
+  await click(page, "Add a flight");
+  await page.getByLabel("From", { exact: true }).fill("LHR");
+  await page.getByLabel("To", { exact: true }).fill("LIS");
+  await click(page, "Add as flown");
+  const before = await page.evaluate(() => localStorage.getItem("jaunty.v1"));
+  // Fail the next write of the plans key once, as a full disk would.
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "jaunty.plans.v1") {
+        Storage.prototype.setItem = write;
+        throw new DOMException("Full", "QuotaExceededError");
+      }
+      return write.call(this, key, value);
+    };
+  });
+  await click(page, "Add a plan");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill("Casa");
+  await dialog.getByLabel("Starts").fill("2025-06-12");
+  await click(page, "Add to trip");
+  await expect(dialog.getByRole("alert")).toContainText("could not be saved");
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem("jaunty.v1"),
+      localStorage.getItem("jaunty.plans.v1"),
+    ]),
+  ).toEqual([before, null]);
+  await expect(page.locator(".plan")).toHaveCount(0);
+  errors.length = 0;
+  await click(page, "Add to trip");
+  await expect(page.getByRole("status")).toContainText("Plan added");
+  await expect(page.locator(".plan")).toHaveCount(1);
+});
