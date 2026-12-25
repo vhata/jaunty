@@ -568,6 +568,7 @@ test("the header says Saved only when the account's trips are stored", async ({
 // The private option. The browser seals the log, so these tests read
 // what the stand-in server was sent and check none of it is readable.
 const heading = "How should Jaunty keep your trips?";
+const sealed = /^[A-Za-z0-9+/]{40,}={0,2}$/;
 const keyField = (page) => page.getByRole("dialog").getByLabel("Recovery key");
 async function goPrivate(page) {
   await click(page, "Use Private");
@@ -660,8 +661,11 @@ test("a private account saves only sealed text and locks again on reload", async
     "mode",
     "revision",
   ]);
+  // Sealed text is base64, which has no space, quote or brace. A short
+  // code such as LHR can occur in it by chance, so look for what cannot.
+  expect(state.log.ciphertext).toMatch(sealed);
   const sent = JSON.stringify(state.log) + state.write;
-  for (const readable of ["Lisbon", "LHR", "LIS", key])
+  for (const readable of ["Lisbon weekend", key])
     expect(sent).not.toContain(readable);
   // The key is held in memory only.
   expect(await stored(page)).toEqual([]);
@@ -720,7 +724,7 @@ test("a private account saves only sealed text and locks again on reload", async
   await expect(page.locator(".leg")).toContainText("JT207");
   expect(state.log.revision).toBe(3);
   expect(state.write).toBe(token);
-  expect(JSON.stringify(state.log)).not.toContain("JT207");
+  expect(state.log.ciphertext).toMatch(sealed);
 });
 
 test("a locked account offers deletion for a lost key and nothing to download", async ({
@@ -756,7 +760,12 @@ test("guest trips added to a private account are sealed too, and a refused save 
   await click(page, "Add to my account");
   await expect(page.locator("article")).toContainText("Lisbon weekend");
   expect(state.log.mode).toBe("private");
-  expect(JSON.stringify(state.log)).not.toContain("Lisbon");
+  expect(state.log.ciphertext).toMatch(sealed);
+  expect(Object.keys(state.log).sort()).toEqual([
+    "ciphertext",
+    "mode",
+    "revision",
+  ]);
   expect(await stored(page)).toEqual([]);
 
   // The server holds a different write token, as after a mix-up of keys.

@@ -202,7 +202,10 @@ test("a private account is sealed on the server and opens only with its key", as
   const held = await (await page.request.get("/api/log", { headers })).json();
   expect(Object.keys(held).sort()).toEqual(["ciphertext", "mode", "revision"]);
   expect(held.mode).toBe("private");
-  for (const readable of ["Lisbon", "LHR", key])
+  // Base64 has no space, quote or brace. A short code such as LHR can
+  // occur in it by chance, so look for what cannot.
+  expect(held.ciphertext).toMatch(/^[A-Za-z0-9+/]{40,}={0,2}$/);
+  for (const readable of ["Lisbon weekend", key])
     expect(JSON.stringify(held)).not.toContain(readable);
   // Without the key the server takes neither readable nor sealed text,
   // and publishes nothing.
