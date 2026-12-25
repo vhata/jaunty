@@ -1,0 +1,3 @@
+Date,Airline,Flight,From,To,Canceled,Diverted To,Gate Departure (Scheduled),Gate Departure (Actual),Notes,PNR
+2025-06-12,JT,207,LHR,LIS,false,,2025-06-12T13:45,2025-06-12T14:20,"Private, sample",TEST42
+2025-06-15,JT,210,LIS,LHR,true,,2025-06-15T09:00,,,
