@@ -9,7 +9,7 @@
     {
       "binding": "DB",
       "database_name": "jaunty",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "aa425580-41ae-47b7-b876-cccffdf63572",
       "migrations_dir": "worker/migrations",
     },
   ],
