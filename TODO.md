@@ -92,10 +92,18 @@ the commit message. Git keeps the history.
 
 - `trip-collaboration` — **Let a companion add to a shared trip.**
   A shared itinerary is read-only and has no followers. Start from
-  `worker/itinerary.js` and `src/cloud.js`.
+  `worker/itinerary.js` and `src/cloud.js`. Verify with two browser
+  profiles that a companion's added plan appears on the owner's trip,
+  that the companion cannot read the owner's other trips or sources,
+  and that removing the companion ends their access.
   - Blocked by the owner's decision on whether Jaunty gains accounts or
     stays with access keys.
 
 - `fare-tracking` — **Watch a fare or seat for a planned flight.**
-  Listed as absent in the coverage guide.
+  Listed as absent in the coverage guide. Start from `src/status.js`,
+  whose report matching a price feed could share, and `src/plans.js`
+  for where a watched flight would live. Verify with a fictional feed
+  that a price change on a watched flight shows once on its trip, that
+  an unwatched flight shows nothing and that no booking or total
+  changes.
   - Blocked by `live-flight-status` and a priced data source.

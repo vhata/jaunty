@@ -219,7 +219,18 @@ export function backup(app) {
         }
         case "load":
           guard(app, state);
-          return restore(app, key);
+          try {
+            return await restore(app, key);
+          } catch (error) {
+            if (error.status !== 404) throw error;
+            // The copy was deleted elsewhere. Keep the log and the key,
+            // which may still control shared links, and upload nothing.
+            merge(key, ({ at, version: gone, ...rest }) => rest);
+            app.notify(
+              "That backup was deleted on another device. Your log here is unchanged.",
+            );
+            return backup(app);
+          }
         case "show":
           return showKey(app, key, "Enter this key on another device.");
         case "erase":

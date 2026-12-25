@@ -82,7 +82,25 @@ test("back up, open on a second device, and settle a conflict", async ({
   await expect(page.locator("#notice")).toContainText("Backup deleted");
   await openBackup(second);
   await click(second, "Load latest copy");
-  await expect(second.getByRole("alert")).toContainText("No backup found");
+  // The copy is gone. The second device keeps its log and its key, is
+  // told what happened and may start again. Nothing uploads by itself.
+  await expect(second.locator("#notice")).toContainText("deleted");
+  const again = second.getByRole("dialog");
+  await expect(again.getByRole("button", { name: "Back up now" })).toHaveCount(
+    0,
+  );
+  await expect(second.locator("article h3")).toContainText("2 plans");
+  await page.getByRole("button", { name: "On this device" }).click();
+  await click(page, "Back up or move to another device");
+  await click(page, "I have an access key");
+  await dialog.getByLabel("Access key").fill(key);
+  await click(page, "Load backup");
+  await expect(dialog.getByRole("alert")).toContainText("No backup found");
+  await click(second, "Create a backup");
+  await expect(again.getByLabel("Access key")).toHaveValue(key);
+  await click(second, "I have saved it");
+  await click(page, "Load backup");
+  await expect(dialog).toContainText("Replace what is on this device?");
   await context.close();
 });
 
