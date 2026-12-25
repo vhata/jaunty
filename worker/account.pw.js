@@ -14,8 +14,10 @@ async function addFlight(page, to, trip) {
   await expect(page.locator("article", { hasText: trip })).toBeVisible();
 }
 // Each run starts from an account that does not exist yet.
+// Set up through the context's own requests. A page loaded before the
+// deletion would still be reading the account when it disappears.
 async function fresh(page, baseURL, who) {
-  await page.goto("/auth/test/start?user=" + who);
+  await page.request.get("/auth/test/start?user=" + who);
   const { user } = await (await page.request.get("/api/session")).json();
   const gone = await page.request.delete("/api/account", {
     headers: { "X-Jaunty-User": user.id, Origin: baseURL },
