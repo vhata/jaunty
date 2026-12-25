@@ -22,6 +22,26 @@ the commit message. Git keeps the history.
   [local startup path](docs/DEVELOPMENT.md) that fails on a module load
   error and verifies both sample departures appear.
 
+- `offline-itinerary` — **Open the itinerary without a connection.**
+  [The coverage guide](docs/COVERAGE.md) lists offline access as absent:
+  the log is in browser storage but the page itself needs the network.
+  Start from `vite.config.js` and `index.html` with a service worker that
+  caches the built assets. Verify in headless Chrome that a reload with
+  the network disabled shows a saved trip, and that a new release
+  replaces the cached page.
+
+- `planning-tools` — **Keep a packing list and expenses with a trip.**
+  The coverage guide lists planning tools as absent. Start from
+  `src/plans.js` and the trip article in `src/app.js`. Verify that a
+  list and a running total survive reload, backup and restore, and stay
+  out of a shared itinerary.
+
+- `document-reminders` — **Remind a traveler before a passport expires.**
+  The coverage guide lists document and loyalty tracking as absent.
+  Start from `src/cloud.js` for where private data may live. Verify that
+  an expiry inside six months of a trip's end shows on that trip and
+  that the document number never leaves the device unencrypted.
+
 ## Blocked
 
 - `traveler-walkthrough` — **Find out whether a traveler can explain and
@@ -52,3 +72,30 @@ the commit message. Git keeps the history.
     24 December 2026.
   - Blocked by the owner's choice of account, budget, retention and
     access policy, and approval to release.
+
+- `live-flight-status` — **Show real delays, gates and cancellations.**
+  `src/status.js` matches reports to a booking and the Lisbon sample
+  plays a fictional sequence. Alternate flights, connection help and
+  alerts to followers depend on the same feed. Verify against a provider
+  sandbox that a report reaches the right booking, a stale one is
+  ignored and nothing changes which flights count as flown.
+  - Blocked by the owner's choice of a flight data provider, its cost
+    and terms, and consent wording for sending flight details to it.
+
+- `inbox-forwarding` — **Import a booking by forwarding its email.**
+  `src/import/confirmation.js` already reads a saved message. Start from
+  `worker/index.js` with an inbound mail handler. Verify with fictional
+  messages that a forwarded booking appears for review under the right
+  key and that an unknown sender is dropped.
+  - Blocked by the owner's choice of domain and approval of inbound
+    mail routing, storage of message contents and its cost.
+
+- `trip-collaboration` — **Let a companion add to a shared trip.**
+  A shared itinerary is read-only and has no followers. Start from
+  `worker/itinerary.js` and `src/cloud.js`.
+  - Blocked by the owner's decision on whether Jaunty gains accounts or
+    stays with access keys.
+
+- `fare-tracking` — **Watch a fare or seat for a planned flight.**
+  Listed as absent in the coverage guide.
+  - Blocked by `live-flight-status` and a priced data source.
