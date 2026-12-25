@@ -710,6 +710,11 @@ document.addEventListener("click", (event) => {
   }
 });
 
+// The header is in the page before this module runs, and the airport
+// directory can hold the module back. A click in that gap had no
+// listener and was lost, so the button starts disabled.
+document.querySelector('[data-action="help"]').disabled = false;
+
 try {
   saved = localStorage.getItem(storageKey);
   history = JSON.parse(saved ?? "[]");

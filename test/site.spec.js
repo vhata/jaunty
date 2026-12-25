@@ -660,3 +660,21 @@ test("reopen the shared review from the overview", async ({ page }) => {
   await page.getByRole("button", { name: /Review together/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Select all 2 flights");
 });
+
+test("the help button waits until the page can answer it", async ({ page }) => {
+  // The airport directory is a separate download that can arrive late.
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route("**/assets/airports*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  const help = page.getByRole("button", { name: "On this device" });
+  await expect(help).toBeDisabled();
+  await expect(page.locator("#app")).toBeEmpty();
+  release();
+  await expect(help).toBeEnabled();
+  await help.click();
+  await expect(page.getByRole("dialog")).toContainText("On this device");
+});
