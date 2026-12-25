@@ -48,6 +48,8 @@ import {
 } from "./format.js";
 import { kinds, plan, manualPlan, importPlans, itinerary } from "./plans.js";
 import { parseImport } from "./import/index.js";
+import { statusCard, advanceStatus } from "./status.js";
+import "./status.css";
 import { explore, initialFilters, results } from "./explore.js";
 import "./explore.css";
 import { sampleHistory, samplePlans } from "./sample.js";
@@ -146,7 +148,9 @@ function save(next, message, tab = "log", nextPlans = plans) {
         put(storageKey, saved);
         put(plansKey, savedPlans);
       } catch {
-        // The reload check below reports what storage now holds.
+        throw Error(
+          "Your change could not be saved and the earlier copy could not be restored. Reload and check your log before editing.",
+        );
       }
       throw Error(
         "Your change could not be saved. Browser storage may be full. Nothing was changed.",
@@ -303,6 +307,7 @@ function render() {
         `<button data-action="${id}" ${id === view ? 'aria-current="page"' : ""}>${name}</button>`,
     )
     .join("")}</nav>
+  ${demo === "lisbon" && view === "log" ? statusCard() : ""}
   ${view === "log" ? log(summary, groups) : view === "records" ? records(groups) : view === "footprint" ? explore(summary, selection) : poster(summary)}
   `
       : welcome();
@@ -492,17 +497,27 @@ function importFiles() {
     "Import trips",
     `
     <p>Choose one or more files. Jaunty reads them in this browser and asks which flights you took before any count.</p>
-    <ul class="formats"><li><b>Flighty</b> CSV export, as downloaded</li><li><b>TripIt</b> export made with TripWaffle's exporter, JSON or CSV</li><li><b>Any CSV</b> with <b>from,to</b> airport codes and optional date, time, number, trip and status columns</li></ul>
-    <label>Files<input required type="file" accept=".csv,.json,text/csv,application/json" name="files" multiple></label>
+    <ul class="formats"><li><b>Flighty</b> CSV export, as downloaded</li><li><b>TripIt</b> calendar file (.ics), or an export made with TripWaffle's exporter</li><li><b>Booking emails</b> saved as .eml or .txt</li><li><b>Any CSV</b> with <b>from,to</b> airport codes and optional date, time, number, trip and status columns</li></ul>
+    <label>Files<input type="file" accept=".csv,.json,.ics,.eml,.txt,text/csv,application/json,text/calendar,message/rfc822,text/plain" name="files" multiple></label>
+    <label>Or paste flight lines from a booking message<textarea name="text" rows="3" placeholder="JT207 LHR to LIS 2025-06-12 13:45"></textarea></label>
     <button class="primary" type="submit">Import for review</button>`,
     async (fields) => {
-      const files = fields.getAll("files");
+      // An empty file input still submits one nameless, empty file.
+      const files = fields.getAll("files").filter((file) => file.name);
+      const pasted = fields.get("text").trim();
+      if (!files.length && !pasted)
+        throw Error("Choose a file or paste a flight line.");
       const parsed = await Promise.all(
         files.map(async (file) => ({
           name: file.name,
           ...parseImport(file.name, await file.text()),
         })),
       );
+      if (pasted)
+        parsed.push({
+          name: "Pasted text",
+          ...parseImport("confirmation.txt", pasted),
+        });
       if (
         !dialog.open ||
         dialog.querySelector("input[type=file]")?.files[0] !== files[0]
@@ -568,6 +583,8 @@ document.addEventListener("click", (event) => {
   switch (action) {
     case "add":
       return edit();
+    case "next-status":
+      return advanceStatus(button);
     case "add-plan":
       return editPlan();
     case "plan":

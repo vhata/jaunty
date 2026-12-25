@@ -64,7 +64,7 @@ test("rebooking, reload, replay and changing a decision", async ({
   await page.reload();
   await upload(page, [...files].reverse());
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status")).toContainText("Already imported");
+  await expect(page.locator("#notice")).toContainText("Already imported");
   await expect(page.locator("article")).toHaveCount(1);
   await expect(page.locator("article")).toContainText("Lisbon weekend");
   await expect(page.locator(".leg")).toHaveCount(1);
@@ -369,7 +369,7 @@ test("plan a trip around its flights, then edit, reload and remove", async ({
   await first.getByLabel("Ends").fill("2025-06-15");
   await capture(page, info, "plan-form");
   await click(page, "Add to trip");
-  await expect(page.getByRole("status")).toContainText("Plan added");
+  await expect(page.locator("#notice")).toContainText("Plan added");
   await addPlan("activity", "Fado night", "2025-06-13");
   await page.getByRole("dialog").getByLabel("Local time").first().fill("20:30");
   await click(page, "Add to trip");
@@ -410,7 +410,7 @@ test("plan a trip around its flights, then edit, reload and remove", async ({
   await expect(trip).toContainText("Fado, late show");
   await trip.locator(".plan").first().click();
   await click(page, "Remove");
-  await expect(page.getByRole("status")).toContainText("Plan removed");
+  await expect(page.locator("#notice")).toContainText("Plan removed");
   await expect(trip.locator(".plan")).toHaveCount(1);
   await expect(trip.locator("h3")).toContainText("1 flight · 1 plan");
   expect(
@@ -471,7 +471,7 @@ test("bring a Flighty log and a TripIt export, reading warnings first", async ({
   await expect(trip).toContainText("Coastal Express");
   await capture(page, info, "imported");
   await upload(page, both);
-  await expect(page.getByRole("status")).toContainText("Already imported");
+  await expect(page.locator("#notice")).toContainText("Already imported");
 
   const diverted = {
     name: "diverted.csv",
@@ -493,7 +493,7 @@ test("bring a Flighty log and a TripIt export, reading warnings first", async ({
   await capture(page, info, "import-warnings");
   await click(page, "Import anyway");
   await expect(dialog).toContainText("Which flights did you take?");
-  await expect(page.getByRole("status")).toContainText("1 source record added");
+  await expect(page.locator("#notice")).toContainText("1 source record added");
 });
 
 test("a failed write leaves the log as it was and a retry succeeds", async ({
@@ -528,8 +528,68 @@ test("a failed write leaves the log as it was and a retry succeeds", async ({
     ]),
   ).toEqual([before, null]);
   await expect(page.locator(".plan")).toHaveCount(0);
-  errors.length = 0;
   await click(page, "Add to trip");
-  await expect(page.getByRole("status")).toContainText("Plan added");
+  await expect(page.locator("#notice")).toContainText("Plan added");
   await expect(page.locator(".plan")).toHaveCount(1);
+});
+
+test("paste a booking line or drop in a calendar and a saved email", async ({
+  page,
+}) => {
+  await click(page, "Import trips");
+  const dialog = page.getByRole("dialog");
+  await click(page, "Import for review");
+  await expect(dialog.getByRole("alert")).toContainText("Choose a file");
+  await dialog
+    .getByLabel("Or paste flight lines")
+    .fill("JT207 LHR to LIS 2025-06-12 13:45");
+  await click(page, "Import for review");
+  // A pasted line always asks for a check against the confirmation.
+  await expect(dialog).toContainText("Pasted text");
+  await expect(dialog).toContainText("1 flight");
+  await click(page, "Import anyway");
+  await expect(dialog).toContainText("Which flights did you take?");
+  await expect(dialog).toContainText("JT207");
+  await click(page, "Decide later");
+  await upload(page, ["examples/lisbon.ics", "examples/confirmation.eml"]);
+  await expect(dialog).toContainText("confirmation.eml");
+  await click(page, "Import anyway");
+  await expect(page.locator("#notice")).toContainText(/added|Already imported/);
+  await page.keyboard.press("Escape");
+  await click(page, "Records");
+  await expect(page.locator(".record").first()).toContainText("lisbon.ics");
+});
+
+test("fictional flight updates appear only in the Lisbon sample", async ({
+  page,
+}, info) => {
+  await click(page, "Try the sample");
+  await page.keyboard.press("Escape");
+  const card = page.locator(".status-card");
+  await expect(card).toContainText("Fictional updates");
+  await expect(card).toContainText("JT210");
+  const next = card.getByRole("button");
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("09:35");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("B04");
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("Canceled");
+  await expect(next).toHaveText("Replay updates");
+  await capture(page, info, "status");
+  // The exercise never touches the log, the map or the recap.
+  await expect(page.locator(".route")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(next).toHaveText("Next update");
+  await click(page, "Records");
+  await expect(card).toHaveCount(0);
+  await click(page, "Exit sample");
+  await click(page, "Add a flight");
+  await page.getByLabel("From", { exact: true }).fill("LIS");
+  await page.getByLabel("To", { exact: true }).fill("LHR");
+  await click(page, "Add as flown");
+  await expect(page.locator(".leg")).toHaveCount(1);
+  await expect(card).toHaveCount(0);
 });
