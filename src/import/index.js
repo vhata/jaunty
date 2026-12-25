@@ -1,3 +1,4 @@
+import { calendar } from "./calendar.js";
 import { tripFile } from "./trips.js";
 import Papa from "papaparse";
 import { flightRecords, parseFile } from "../history.js";
@@ -31,6 +32,8 @@ function flighty(row, record, warnings) {
 
 export function parseImport(name, text) {
   text = text.replace(/^\uFEFF/, "");
+  if (/^\s*BEGIN:VCALENDAR/i.test(text) || /\.ics$/i.test(name))
+    return calendar(name, text);
   if (/^\s*[\[{]/.test(text) || /\.json$/i.test(name)) {
     let data;
     try {

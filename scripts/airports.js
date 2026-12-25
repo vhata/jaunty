@@ -16,6 +16,7 @@ const rows = (await findAirports({}))
     a.latitude,
     a.country_code,
     a.continent,
+    a.time,
   ]);
 await writeFile(
   new URL("../src/airports.generated.js", import.meta.url),

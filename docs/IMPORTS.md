@@ -35,3 +35,23 @@ codes. A train or car with an airport in its name stays a train or car.
 Plans include dates, local times, locations, references and notes where
 supplied. Check private details before sharing. The file reader ignores
 passenger lists, attachments and seat assignments.
+
+## TripIt and calendar files
+
+On [TripIt’s website](https://help.tripit.com/en/support/solutions/articles/103000063293-export-an-individual-trip-to-your-calendar),
+open Trips, choose More Options for a trip and export it to your calendar.
+Save the .ics file and repeat for each trip. This is a one-time copy.
+Avoid pasting a private calendar subscription link.
+
+Use a travel-only calendar. The [sample file](../examples/lisbon.ics)
+shows a [TripIt-style flight summary](https://airtrail.johan.ohly.dk/docs/features/import)
+and a hotel. Use a flight number followed by two airport codes, such as
+`JT207 LHR to LIS`. UTC departures use the origin airport’s time zone
+from Airport Data JS and the browser’s date rules. Other times are read
+as local wall times as written. Check the dates when exporting a calendar
+in a different time zone.
+
+Timed entries beginning with Hotel, Stay, Train, Rail, Car rental, Rental
+car, Car hire, Tour, Activity or Restaurant can become plans. Calendar
+descriptions are ignored. Review skipped events such as all-day headers,
+recurrences and plans with UTC times. Add missing details by hand.
